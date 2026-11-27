@@ -129,6 +129,13 @@ check("percent and standard immediate execution", () => {
   assert.equal(math.parseNumber(calc.entry), 20);
 });
 
+check("digit grouping defaults off", () => {
+  const plain = new MathEngine(engine);
+  assert.equal(plain.format(1234567), "1234567");
+  plain.settings.digitGrouping = true;
+  assert.equal(plain.format(1234567), "1,234,567");
+});
+
 check("defensive entry handling", () => {
   assert.equal(math.groupEntry(undefined), "0");
   const calc = new StandardCalculator(math);

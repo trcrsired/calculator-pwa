@@ -18,7 +18,7 @@ const els = {
   historyBtn: $("historyBtn"), memoryBtn: $("memoryBtn"), copyBtn: $("copyBtn"), themeBtn: $("themeBtn"),
   calcView: $("calcView"), dateView: $("dateView"), converterView: $("converterView"),
   historyView: $("historyView"), memoryView: $("memoryView"), settingsView: $("settingsView"),
-  expression: $("expression"), result: $("result"), memBadge: $("memBadge"),
+  expression: $("expression"), result: $("result"), memBadge: $("memBadge"), groupBtn: $("groupBtn"),
   memBar: $("memBar"), keypad: $("keypad"), progExtras: $("progExtras"), baseDisplay: $("baseDisplay"),
   wordRow: $("wordRow"), signedBtn: $("signedBtn"), bitPanel: $("bitPanel"),
   dateMode: $("dateMode"), dateDiff: $("dateDiff"), dateAdd: $("dateAdd"),
@@ -86,7 +86,7 @@ function loadSettings() {
   } catch { /* private mode or damaged settings */ }
   Object.assign(math.settings, {
     decimalPlaces: saved.decimalPlaces ?? -1,
-    digitGrouping: saved.digitGrouping ?? true,
+    digitGrouping: saved.digitGrouping ?? false,
     groupSeparator: saved.groupSeparator ?? ",",
     decimalSeparator: saved.decimalSeparator ?? ".",
   });
@@ -129,7 +129,13 @@ function applyTheme() {
   els.setTheme.value = state.theme;
 }
 
+function syncGroupButton() {
+  els.groupBtn.textContent = math.settings.digitGrouping ? "1,234" : "1234";
+  els.groupBtn.setAttribute("aria-pressed", math.settings.digitGrouping ? "true" : "false");
+}
+
 function syncSettingsUI() {
+  syncGroupButton();
   els.setPrecision.value = String(math.settings.decimalPlaces);
   els.setGrouping.checked = math.settings.digitGrouping;
   els.setGroupSep.value = math.settings.groupSeparator;
@@ -1044,6 +1050,14 @@ els.memBar.addEventListener("click", (event) => {
   if (!button) return;
   if (button.dataset.memory === "list") setMode("memory");
   else memoryAction(button.dataset.memory);
+});
+
+els.groupBtn.addEventListener("click", () => {
+  math.settings.digitGrouping = !math.settings.digitGrouping;
+  syncGroupButton();
+  els.setGrouping.checked = math.settings.digitGrouping;
+  saveSettings();
+  refreshDisplays();
 });
 
 els.themeBtn.addEventListener("click", () => {

@@ -222,6 +222,19 @@ body[data-mode="scientific"] #calcView { height: 100%; }
 .mem-bar button:active { background: var(--surface-2); color: var(--text); }
 .mem-bar button.has-memory { color: var(--accent); }
 
+.group-toggle {
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: clamp(12px, 2vw, 16px);
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.group-toggle:hover { background: var(--surface-2); color: var(--text); }
+
 .expression {
   width: 100%;
   min-height: 24px;
@@ -249,7 +262,7 @@ body[data-mode="scientific"] #calcView { height: 100%; }
 .result::-webkit-scrollbar { display: none; }
 .result.error { color: var(--op); font-size: clamp(20px, 6vw, 32px); }
 .mem-badge {
-  position: absolute; left: 16px; top: 12px;
+  position: absolute; left: 16px; top: 40px;
   color: var(--accent); font-size: 14px; font-weight: 700;
 }
 

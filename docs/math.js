@@ -33,7 +33,7 @@ export class MathEngine {
     this.answer = 0;
     this.settings = {
       decimalPlaces: -1, // -1 = shortest round-trip
-      digitGrouping: true,
+      digitGrouping: false,
       groupSeparator: ",",
       decimalSeparator: ".",
       angleMode: "deg",
