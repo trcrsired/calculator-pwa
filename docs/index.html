@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#101010">
 <meta name="description" content="Calculator PWA: standard, scientific, programmer, date and unit conversion with a C++26 wasm bit engine.">
-<link rel="manifest" href="manifest.webmanifest?v=20261127153510">
-<link rel="icon" href="icons/icon.svg?v=20261127153510" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261127153510">
+<link rel="manifest" href="manifest.webmanifest?v=20261127161219">
+<link rel="icon" href="icons/icon.svg?v=20261127161219" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20261127161219">
 <script>
   try {
     var s = JSON.parse(localStorage.getItem("calculator.settings.v1") || "{}");
@@ -42,6 +42,8 @@
       <button class="nav-item" data-mode="date"><span>&#128197;</span><span class="nav-text" data-i18n="navDate">Date Calculation</span></button>
       <button class="nav-item" data-mode="rational"><span>&#9651;</span><span class="nav-text" data-i18n="navRational">Rational Trig</span></button>
       <button class="nav-item" data-mode="mulshift"><span>&#8811;</span><span class="nav-text" data-i18n="navMulshift">Mulshift</span></button>
+      <button class="nav-item" data-mode="bmi"><span>&#9878;</span><span class="nav-text" data-i18n="navBmi">BMI</span></button>
+      <button class="nav-item" data-mode="water"><span>&#128167;</span><span class="nav-text" data-i18n="navWater">Distilled Water</span></button>
       <div class="drawer-divider"></div>
       <button class="nav-item" data-mode="history"><span>&#128336;</span><span class="nav-text" data-i18n="navHistory">History</span></button>
       <button class="nav-item" data-mode="memory"><span>M</span><span class="nav-text" data-i18n="navMemory">Memory</span></button>
@@ -201,6 +203,70 @@
         <pre id="msCode" class="code-block"></pre>
       </section>
 
+      <!-- Body Mass Index -->
+      <section id="bmiView" class="view" hidden>
+        <h2 class="view-title" data-i18n="viewBmi">Body Mass Index (BMI)</h2>
+        <div class="segmented" id="bmiSystem" role="group">
+          <button class="seg active" data-bmi="metric" data-i18n="metric">Metric</button>
+          <button class="seg" data-bmi="imperial" data-i18n="imperial">Imperial</button>
+        </div>
+        <div id="bmiMetric" class="triple">
+          <label><span data-i18n="weightKg">Weight (kg)</span>
+            <input id="bmiWeight" type="text" inputmode="decimal" value="70" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="heightCm">Height (cm)</span>
+            <input id="bmiHeightCm" type="text" inputmode="decimal" value="175" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div id="bmiImperial" class="triple" hidden>
+          <label><span data-i18n="weightLb">Weight (lb)</span>
+            <input id="bmiWeightLb" type="text" inputmode="decimal" value="154" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="heightFt">Height (ft)</span>
+            <input id="bmiHeightFt" type="text" inputmode="decimal" value="5" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="heightIn">Extra inches</span>
+            <input id="bmiInches" type="text" inputmode="decimal" value="9" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="bmi-scale">
+          <div class="bmi-track">
+            <span class="bmi-band bmi-under"></span><span class="bmi-band bmi-normal"></span>
+            <span class="bmi-band bmi-over"></span><span class="bmi-band bmi-obese"></span>
+            <div id="bmiMarker" class="bmi-marker" hidden></div>
+          </div>
+          <div class="bmi-ticks"><span>0</span><span>18.5</span><span>25</span><span>30</span><span>40</span></div>
+        </div>
+        <div id="bmiResult" class="date-result">—</div>
+        <div class="section-label" data-i18n="bmiRange">BMI ranges</div>
+        <div id="bmiBands" class="conv-all"></div>
+      </section>
+
+      <!-- Distilled water machine vs bottled water -->
+      <section id="waterView" class="view" hidden>
+        <h2 class="view-title" data-i18n="viewWater">Distilled water vs bottled water</h2>
+        <div class="triple">
+          <label><span data-i18n="waterHours">Hours per cycle</span>
+            <input id="waterHours" type="text" inputmode="decimal" value="4" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="waterLiters">Litres per cycle</span>
+            <input id="waterLiters" type="text" inputmode="decimal" value="4" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="waterPower">Power (W)</span>
+            <input id="waterPower" type="text" inputmode="decimal" value="700" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="triple">
+          <label><span data-i18n="waterPrice">Electricity ($/kWh)</span>
+            <input id="waterPrice" type="text" inputmode="decimal" value="0.2" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="waterBottleMl">Bottle volume (mL)</span>
+            <input id="waterBottleMl" type="text" inputmode="decimal" value="500" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="waterBottlePrice">Bottle price ($)</span>
+            <input id="waterBottlePrice" type="text" inputmode="decimal" value="2" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="triple">
+          <label><span data-i18n="waterDaily">Daily use (L)</span>
+            <input id="waterDaily" type="text" inputmode="decimal" value="2" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="waterMachine">Machine price ($)</span>
+            <input id="waterMachine" type="text" inputmode="decimal" value="0" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="hint" data-i18n="waterDefaults">Defaults: 4 L in 4 h at 700 W, $0.20/kWh, vs $2 per 500 mL.</p>
+        <div id="waterResult" class="date-result">—</div>
+        <div id="waterRows" class="conv-all"></div>
+      </section>
+
       <!-- History / Memory / Settings -->
       <section id="historyView" class="view" hidden>
         <div class="panel-head">
@@ -259,6 +325,6 @@
 
   <div id="status" class="status" role="status">Loading engine…</div>
 </div>
-<script type="module" src="app.js?v=20261127153510"></script>
+<script type="module" src="app.js?v=20261127161219"></script>
 </body>
 </html>

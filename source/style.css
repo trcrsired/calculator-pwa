@@ -181,6 +181,8 @@ body[data-mode="programmer"] .view { width: 100%; }
 body[data-mode="date"] .view,
 body[data-mode="rational"] .view,
 body[data-mode="mulshift"] .view,
+body[data-mode="bmi"] .view,
+body[data-mode="water"] .view,
 body[data-mode="history"] .view,
 body[data-mode="memory"] .view,
 body[data-mode="settings"] .view { width: min(100%, 560px); }
@@ -447,6 +449,26 @@ input:focus, select:focus, button:focus-visible, .result:focus-visible {
 }
 .conv-row span:last-child { font-family: ui-monospace, monospace; direction: ltr; }
 
+/* BMI scale: four WHO bands and a marker clipped to the 0..40 track. */
+.bmi-scale { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; }
+.bmi-track { position: relative; display: flex; height: 18px; border-radius: 9px; overflow: visible; }
+.bmi-band { display: block; height: 100%; }
+.bmi-band.bmi-under { flex: 18.5; background: #6aa9ff; border-radius: 9px 0 0 9px; opacity: .65; }
+.bmi-band.bmi-normal { flex: 6.5; background: #57c98d; opacity: .65; }
+.bmi-band.bmi-over { flex: 5; background: #f0b849; opacity: .65; }
+.bmi-band.bmi-obese { flex: 10; background: #f06a6a; border-radius: 0 9px 9px 0; opacity: .65; }
+.bmi-marker {
+  position: absolute; top: -5px; width: 4px; height: 28px;
+  border-radius: 2px; background: var(--text); box-shadow: 0 0 0 1px var(--bg);
+  transform: translateX(-2px); pointer-events: none;
+}
+.bmi-marker[hidden] { display: none; }
+.bmi-marker.underweight { background: #6aa9ff; }
+.bmi-marker.normal { background: #57c98d; }
+.bmi-marker.overweight { background: #f0b849; }
+.bmi-marker.obese { background: #f06a6a; }
+.bmi-ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+
 .record-list { display: grid; gap: 8px; }
 .record {
   display: flex;
@@ -466,6 +488,7 @@ input:focus, select:focus, button:focus-visible, .result:focus-visible {
 .check { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 .check input { width: 22px; height: 22px; accent-color: var(--accent); }
 .hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.section-label { color: var(--muted); font-size: 13px; margin-top: 4px; }
 .record-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .record-actions .mini-btn { min-height: 36px; min-width: 44px; font-size: 13px; }
 .code-block {

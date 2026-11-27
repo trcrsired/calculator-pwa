@@ -5,12 +5,15 @@
 // register conversion.  All UI state lives here; the engine never touches
 // the DOM or browser storage.
 
-import { Engine } from "./wasm.js?v=20261127153510";
-import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127153510";
-import * as units from "./units.js?v=20261127153510";
-import * as datecalc from "./datecalc.js?v=20261127153510";
-import * as rational from "./rational.js?v=20261127153510";
-import * as mulshift from "./mulshift.js?v=20261127153510";
+import { Engine } from "./wasm.js?v=20261127161219";
+import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127161219";
+import * as units from "./units.js?v=20261127161219";
+import * as datecalc from "./datecalc.js?v=20261127161219";
+import * as rational from "./rational.js?v=20261127161219";
+import * as mulshift from "./mulshift.js?v=20261127161219";
+import * as bmi from "./bmi.js?v=20261127161219";
+import * as distilled from "./distilled.js?v=20261127161219";
+import { detectLanguage, browserLanguages } from "./language.js?v=20261127161219";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -39,6 +42,14 @@ const els = {
   mulshiftView: $("mulshiftView"), msBits: $("msBits"), msDiv: $("msDiv"),
   msShift: $("msShift"), msCompute: $("msCompute"), msResult: $("msResult"),
   msTable: $("msTable"), msCode: $("msCode"),
+  bmiView: $("bmiView"), bmiSystem: $("bmiSystem"), bmiMetric: $("bmiMetric"),
+  bmiImperial: $("bmiImperial"), bmiWeight: $("bmiWeight"), bmiHeightCm: $("bmiHeightCm"),
+  bmiWeightLb: $("bmiWeightLb"), bmiHeightFt: $("bmiHeightFt"), bmiInches: $("bmiInches"),
+  bmiResult: $("bmiResult"), bmiMarker: $("bmiMarker"), bmiBands: $("bmiBands"),
+  waterView: $("waterView"), waterHours: $("waterHours"), waterLiters: $("waterLiters"),
+  waterPower: $("waterPower"), waterPrice: $("waterPrice"), waterBottleMl: $("waterBottleMl"),
+  waterBottlePrice: $("waterBottlePrice"), waterDaily: $("waterDaily"),
+  waterMachine: $("waterMachine"), waterResult: $("waterResult"), waterRows: $("waterRows"),
   historyList: $("historyList"), clearHistory: $("clearHistory"),
   memoryList: $("memoryList"), clearMemory: $("clearMemory"),
   setTheme: $("setTheme"), setLang: $("setLang"), setPrecision: $("setPrecision"), setGrouping: $("setGrouping"),
@@ -55,6 +66,7 @@ const MODE_NAMES = {
   standard: "Standard", scientific: "Scientific", programmer: "Programmer",
   date: "Date Calculation", converter: "Converter",
   rational: "Rational Trig", mulshift: "Mulshift",
+  bmi: "BMI", water: "Distilled Water",
   history: "History", memory: "Memory", settings: "Settings",
 };
 
@@ -62,9 +74,30 @@ const I18N = {
   en: {
     navStandard: "Standard", navScientific: "Scientific", navProgrammer: "Programmer",
     navDate: "Date Calculation", navRational: "Rational Trig", navMulshift: "Mulshift",
+    navBmi: "BMI", navWater: "Distilled Water",
     navHistory: "History", navMemory: "Memory", navSettings: "Settings",
     viewDate: "Date Calculation", viewRational: "Rational Trigonometry",
     viewMulshift: "Mulshift — divide without division",
+    viewBmi: "Body Mass Index (BMI)", viewWater: "Distilled water vs bottled water",
+    metric: "Metric", imperial: "Imperial",
+    weightKg: "Weight (kg)", heightCm: "Height (cm)",
+    weightLb: "Weight (lb)", heightFt: "Height (ft)", heightIn: "Extra inches",
+    bmiValue: "BMI", bmiCategory: "Category", bmiHealthy: "Healthy weight range",
+    bmiTarget: "Weight at BMI 22", bmiRange: "BMI ranges",
+    catUnderweight: "Underweight", catNormal: "Normal", catOverweight: "Overweight", catObese: "Obese",
+    waterHours: "Hours per cycle", waterLiters: "Litres per cycle", waterPower: "Power (W)",
+    waterPrice: "Electricity ($/kWh)", waterBottleMl: "Bottle volume (mL)",
+    waterBottlePrice: "Bottle price ($)", waterDaily: "Daily use (L)",
+    waterMachine: "Machine price ($)", waterDefaults: "Defaults: 4 L in 4 h at 700 W, $0.20/kWh, vs $2 per 500 mL.",
+    waterEnergyCycle: "Energy per cycle", waterEnergyLiter: "Energy per litre",
+    waterMinutesLiter: "Time per litre", waterCostCycle: "Cost per cycle",
+    waterCostLiter: "Distilled cost / L", waterCostBottle: "Distilled cost / bottle",
+    waterBottledLiter: "Bottled cost / L", waterBottledBottle: "Bottled cost / bottle",
+    waterSavingLiter: "Saving / L", waterSavingBottle: "Saving / bottle",
+    waterDailySaving: "Saving / day", waterMonthlySaving: "Saving / 30 days",
+    waterYearlySaving: "Saving / year", waterRatio: "Bottled is x times dearer",
+    waterBreakEven: "Break-even (litres / days)", waterCheaper: "Distilling is cheaper",
+    waterNotCheaper: "Bottled water is cheaper", waterUsage: "Daily run time / cycles",
     themeLabel: "Theme", themeSystem: "System", themeDark: "Dark", themeLight: "Light",
     languageLabel: "Language", precisionLabel: "Decimal places", precisionAuto: "Auto (shortest)",
     groupingLabel: "Digit grouping", groupSepLabel: "Group separator", decimalSepLabel: "Decimal separator",
@@ -79,9 +112,30 @@ const I18N = {
   zh: {
     navStandard: "标准", navScientific: "科学", navProgrammer: "程序员",
     navDate: "日期计算", navRational: "有理三角", navMulshift: "乘移位",
+    navBmi: "体重指数", navWater: "蒸馏水",
     navHistory: "历史记录", navMemory: "内存", navSettings: "设置",
     viewDate: "日期计算", viewRational: "有理三角学",
     viewMulshift: "乘移位 — 免除法",
+    viewBmi: "体重指数 (BMI)", viewWater: "蒸馏水与瓶装水对比",
+    metric: "公制", imperial: "英制",
+    weightKg: "体重 (千克)", heightCm: "身高 (厘米)",
+    weightLb: "体重 (磅)", heightFt: "身高 (英尺)", heightIn: "额外英寸",
+    bmiValue: "BMI", bmiCategory: "分类", bmiHealthy: "健康体重范围",
+    bmiTarget: "BMI 为 22 时的体重", bmiRange: "BMI 区间",
+    catUnderweight: "偏瘦", catNormal: "正常", catOverweight: "超重", catObese: "肥胖",
+    waterHours: "每周期小时数", waterLiters: "每周期升数", waterPower: "功率 (瓦)",
+    waterPrice: "电价 (美元/千瓦时)", waterBottleMl: "瓶装容量 (毫升)",
+    waterBottlePrice: "瓶装价格 (美元)", waterDaily: "每日用水 (升)",
+    waterMachine: "机器价格 (美元)", waterDefaults: "默认值：700 瓦运行 4 小时产 4 升，电价 0.2 美元/千瓦时，对比 500 毫升 2 美元的瓶装水。",
+    waterEnergyCycle: "每周期耗电", waterEnergyLiter: "每升耗电",
+    waterMinutesLiter: "每升耗时", waterCostCycle: "每周期成本",
+    waterCostLiter: "蒸馏水成本 / 升", waterCostBottle: "蒸馏水成本 / 瓶",
+    waterBottledLiter: "瓶装水成本 / 升", waterBottledBottle: "瓶装水成本 / 瓶",
+    waterSavingLiter: "每升节省", waterSavingBottle: "每瓶节省",
+    waterDailySaving: "每日节省", waterMonthlySaving: "每 30 天节省",
+    waterYearlySaving: "每年节省", waterRatio: "瓶装水贵出的倍数",
+    waterBreakEven: "回本（升 / 天）", waterCheaper: "蒸馏更便宜",
+    waterNotCheaper: "瓶装水更便宜", waterUsage: "每日运行时间 / 周期",
     themeLabel: "主题", themeSystem: "跟随系统", themeDark: "深色", themeLight: "浅色",
     languageLabel: "语言", precisionLabel: "小数位数", precisionAuto: "自动（最短）",
     groupingLabel: "数字分组", groupSepLabel: "千位分隔符", decimalSepLabel: "小数点",
@@ -128,12 +182,13 @@ function syncTTS() {
 }
 
 function applyLanguage() {
+  document.documentElement.lang = state.language === "zh" ? "zh-CN" : "en";
   for (const element of document.querySelectorAll("[data-i18n]")) {
     element.textContent = tr(element.dataset.i18n);
   }
   const modeKey = { standard: "navStandard", scientific: "navScientific", programmer: "navProgrammer",
-    date: "navDate", rational: "navRational", mulshift: "navMulshift", history: "navHistory",
-    memory: "navMemory", settings: "navSettings" }[state.mode];
+    date: "navDate", rational: "navRational", mulshift: "navMulshift", bmi: "navBmi",
+    water: "navWater", history: "navHistory", memory: "navMemory", settings: "navSettings" }[state.mode];
   els.title.textContent = modeKey ? tr(modeKey) : (MODE_NAMES[state.mode] || state.mode);
   els.opsToggle.textContent = state.opsExpanded ? tr("hideFunctions") : tr("moreFunctions");
   if (els.setLang) els.setLang.value = state.language;
@@ -153,6 +208,7 @@ const state = {
   date: { mode: "difference", sign: 1 },
   converter: { category: "currency" },
   rational: { view: "vector" },
+  bmi: { system: "metric" },
   opsExpanded: false,
 };
 
@@ -178,7 +234,9 @@ function loadSettings() {
     decimalSeparator: saved.decimalSeparator ?? ".",
   });
   state.theme = saved.theme || "system";
-  state.language = saved.language === "zh" ? "zh" : "en";
+  state.language = typeof saved.language === "string"
+    ? (saved.language === "zh" ? "zh" : "en")
+    : detectLanguage(browserLanguages());
   state.tts = saved.tts === true;
   sci.angle = saved.angle || "deg";
   math.angleMode = sci.angle;
@@ -344,6 +402,8 @@ function setMode(mode) {
   els.converterView.hidden = mode !== "converter";
   els.rationalView.hidden = mode !== "rational";
   els.mulshiftView.hidden = mode !== "mulshift";
+  els.bmiView.hidden = mode !== "bmi";
+  els.waterView.hidden = mode !== "water";
   els.historyView.hidden = mode !== "history";
   els.memoryView.hidden = mode !== "memory";
   els.settingsView.hidden = mode !== "settings";
@@ -366,6 +426,8 @@ function setMode(mode) {
   if (mode === "converter") updateConverter();
   if (mode === "rational") updateRational();
   if (mode === "mulshift") updateMulshift();
+  if (mode === "bmi") updateBmi();
+  if (mode === "water") updateWater();
 }
 
 function openDrawer() {
@@ -1183,6 +1245,144 @@ for (const input of [els.msBits, els.msDiv, els.msShift]) {
 }
 
 // ---------------------------------------------------------------------------
+// Body Mass Index
+// ---------------------------------------------------------------------------
+
+function parseFormNumber(input) {
+  const text = String(input.value).replace(/,/g, "").trim();
+  if (engine.ready) {
+    try { return engine.parseNumber(text); }
+    catch { /* fall through to JS parsing */ }
+  }
+  return Number(text);
+}
+
+const BMI_CATEGORY_KEYS = {
+  underweight: "catUnderweight", normal: "catNormal",
+  overweight: "catOverweight", obese: "catObese",
+};
+
+function updateBmi() {
+  els.bmiMetric.hidden = state.bmi.system !== "metric";
+  els.bmiImperial.hidden = state.bmi.system !== "imperial";
+  for (const seg of els.bmiSystem.querySelectorAll(".seg")) {
+    seg.classList.toggle("active", seg.dataset.bmi === state.bmi.system);
+  }
+  try {
+    const result = state.bmi.system === "imperial"
+      ? bmi.analyze({ system: "imperial", weight: parseFormNumber(els.bmiWeightLb),
+        height: parseFormNumber(els.bmiHeightFt), inches: parseFormNumber(els.bmiInches) })
+      : bmi.analyze({ system: "metric", weight: parseFormNumber(els.bmiWeight),
+        height: parseFormNumber(els.bmiHeightCm) });
+    const unit = state.bmi.system === "imperial" ? "lb" : "kg";
+    els.bmiResult.textContent =
+      `${tr("bmiValue")}: ${fmt(result.value)}\n` +
+      `${tr("bmiCategory")}: ${tr(BMI_CATEGORY_KEYS[result.category.key])}\n` +
+      `${tr("bmiHealthy")}: ${fmt(result.range.low)}–${fmt(result.range.high)} ${unit}\n` +
+      `${tr("bmiTarget")}: ${fmt(result.target)} ${unit}`;
+    els.bmiMarker.hidden = false;
+    els.bmiMarker.style.left = `${result.percent}%`;
+    els.bmiMarker.classList.remove("underweight", "normal", "overweight", "obese");
+    els.bmiMarker.classList.add(result.category.key);
+  } catch (error) {
+    els.bmiResult.textContent = error.message || "Invalid input";
+    els.bmiMarker.hidden = true;
+  }
+  const bands = bmi.CATEGORIES.map((category) => {
+    const to = Number.isFinite(category.to) ? fmt(category.to) : "40+";
+    return [tr(BMI_CATEGORY_KEYS[category.key]), `${category.from}–${to}`];
+  });
+  els.bmiBands.replaceChildren(...bands.map(([label, value]) => {
+    const row = document.createElement("div");
+    row.className = "conv-row";
+    const name = document.createElement("span");
+    name.textContent = label;
+    const amount = document.createElement("span");
+    amount.textContent = value;
+    row.append(name, amount);
+    return row;
+  }));
+}
+
+els.bmiSystem.addEventListener("click", (event) => {
+  const seg = event.target.closest(".seg");
+  if (!seg) return;
+  state.bmi.system = seg.dataset.bmi;
+  updateBmi();
+});
+for (const input of [els.bmiWeight, els.bmiHeightCm, els.bmiWeightLb, els.bmiHeightFt, els.bmiInches]) {
+  input.addEventListener("input", updateBmi);
+}
+
+// ---------------------------------------------------------------------------
+// Distilled water machine vs bottled water
+// ---------------------------------------------------------------------------
+
+const money = (value) => {
+  if (!Number.isFinite(value)) return String(value);
+  return new Intl.NumberFormat("en-US", {
+    style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4,
+  }).format(value);
+};
+
+function updateWater() {
+  try {
+    const r = distilled.analyze({
+      hoursPerCycle: parseFormNumber(els.waterHours),
+      litersPerCycle: parseFormNumber(els.waterLiters),
+      powerW: parseFormNumber(els.waterPower),
+      pricePerKwh: parseFormNumber(els.waterPrice),
+      bottleMl: parseFormNumber(els.waterBottleMl),
+      bottlePrice: parseFormNumber(els.waterBottlePrice),
+      dailyLiters: parseFormNumber(els.waterDaily),
+      machinePrice: parseFormNumber(els.waterMachine),
+    });
+    els.waterResult.textContent =
+      `${tr("waterCostLiter")}: ${money(r.costPerLiter)}\n` +
+      `${tr("waterCostBottle")}: ${money(r.costPerBottle)}\n` +
+      `${tr("waterBottledBottle")}: ${money(r.bottledPerBottle)} · ` +
+      `${tr(r.cheaper ? "waterCheaper" : "waterNotCheaper")}`;
+    const rows = [
+      [tr("waterEnergyCycle"), `${fmt(r.kwhPerCycle)} kWh`],
+      [tr("waterEnergyLiter"), `${fmt(r.kwhPerLiter)} kWh`],
+      [tr("waterMinutesLiter"), `${fmt(r.minutesPerLiter)} min`],
+      [tr("waterCostCycle"), money(r.costPerCycle)],
+      [tr("waterCostLiter"), money(r.costPerLiter)],
+      [tr("waterCostBottle"), `${money(r.costPerBottle)} / ${fmt(r.bottleMl)} mL`],
+      [tr("waterBottledLiter"), money(r.bottledPerLiter)],
+      [tr("waterBottledBottle"), `${money(r.bottledPerBottle)} / ${fmt(r.bottleMl)} mL`],
+      [tr("waterSavingLiter"), money(r.savingPerLiter)],
+      [tr("waterSavingBottle"), money(r.savingPerBottle)],
+      [tr("waterDailySaving"), money(r.dailySaving)],
+      [tr("waterMonthlySaving"), money(r.monthlySaving)],
+      [tr("waterYearlySaving"), money(r.yearlySaving)],
+      [tr("waterRatio"), `${fmt(r.ratio)}×`],
+      [tr("waterBreakEven"), r.breakEvenLiters === null
+        ? "—" : `${fmt(r.breakEvenLiters)} L / ${fmt(r.breakEvenDays)} d`],
+      [tr("waterUsage"), `${fmt(r.dailyHours)} h / ${fmt(r.cyclesPerDay)}`],
+    ];
+    els.waterRows.replaceChildren(...rows.map(([label, value]) => {
+      const row = document.createElement("div");
+      row.className = "conv-row";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const amount = document.createElement("span");
+      amount.textContent = value;
+      row.append(name, amount);
+      return row;
+    }));
+  } catch (error) {
+    els.waterResult.textContent = error.message || "Invalid input";
+    els.waterRows.replaceChildren();
+  }
+}
+
+for (const input of [els.waterHours, els.waterLiters, els.waterPower, els.waterPrice,
+  els.waterBottleMl, els.waterBottlePrice, els.waterDaily, els.waterMachine]) {
+  input.addEventListener("input", updateWater);
+}
+
+// ---------------------------------------------------------------------------
 // Settings events, chrome, keyboard, service worker
 // ---------------------------------------------------------------------------
 
@@ -1287,6 +1487,8 @@ els.setAngle.addEventListener("change", () => {
 function refreshDisplays() {
   if (["standard", "scientific", "programmer"].includes(state.mode)) setMode(state.mode);
   if (state.mode === "converter") updateConverter();
+  if (state.mode === "bmi") updateBmi();
+  if (state.mode === "water") updateWater();
 }
 
 document.addEventListener("keydown", (event) => {
@@ -1389,7 +1591,7 @@ async function boot() {
   populateConverter();
   setMode("standard");
   try {
-    const version = await engine.init("calculator.wasm?v=20261127153510");
+    const version = await engine.init("calculator.wasm?v=20261127161219");
     els.status.textContent = `wasm v${version} · C++26 bit engine · fast_io floating point · offline ready`;
     if (installPrompt) els.status.textContent += " · installable";
     refreshDisplays();

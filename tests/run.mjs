@@ -11,6 +11,9 @@ import * as units from "../source/units.js";
 import * as date from "../source/datecalc.js";
 import * as rational from "../source/rational.js";
 import * as mulshift from "../source/mulshift.js";
+import * as bmi from "../source/bmi.js";
+import * as distilled from "../source/distilled.js";
+import { detectLanguage } from "../source/language.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const engine = new Engine();
@@ -208,6 +211,52 @@ check("mulshift constant generation", () => {
   assert.equal(powerOfTwo.exact, true);
   assert.equal(powerOfTwo.shift, 3);
   assert.ok(mulshift.cppSnippet(result, 3).includes("unsigned __int128"));
+});
+
+check("browser language detection falls back to English", () => {
+  assert.equal(detectLanguage(["zh-CN", "en-US"]), "zh");
+  assert.equal(detectLanguage(["zh_TW"]), "zh");
+  assert.equal(detectLanguage(["en-GB"]), "en");
+  assert.equal(detectLanguage(["fr-FR"]), "en");
+  assert.equal(detectLanguage([]), "en");
+  assert.equal(detectLanguage([null, undefined, ""]), "en");
+  assert.equal(detectLanguage(undefined), "en");
+});
+
+check("BMI metric and imperial", () => {
+  assert.ok(Math.abs(bmi.bmi(70, 1.75) - 22.857142857) < 1e-9);
+  assert.equal(bmi.categoryFor(bmi.bmi(70, 1.75)).key, "normal");
+  assert.equal(bmi.categoryFor(17).key, "underweight");
+  assert.equal(bmi.categoryFor(27).key, "overweight");
+  assert.equal(bmi.categoryFor(31).key, "obese");
+  const range = bmi.healthyWeightRange(1.8);
+  assert.ok(Math.abs(range.low - 59.94) < 1e-9);
+  assert.ok(Math.abs(range.high - 80.676) < 1e-9);
+  const result = bmi.analyze({ weight: 154, height: 5, inches: 9, system: "imperial" });
+  assert.ok(Math.abs(result.value - 22.741591107840904) < 1e-12);
+  assert.ok(result.percent > 0 && result.percent < 100);
+  assert.throws(() => bmi.bmi(0, 1.75), /positive/);
+});
+
+check("distilled water cost comparison", () => {
+  const r = distilled.analyze();
+  // 700 W * 4 h = 2.8 kWh -> $0.56 for 4 L -> $0.14/L -> $0.07/500 mL.
+  assert.equal(r.kwhPerCycle, 2.8);
+  assert.ok(Math.abs(r.costPerCycle - 0.56) < 1e-12);
+  assert.ok(Math.abs(r.costPerLiter - 0.14) < 1e-12);
+  assert.ok(Math.abs(r.costPerBottle - 0.07) < 1e-12);
+  assert.equal(r.bottledPerBottle, 2);
+  assert.equal(r.bottledPerLiter, 4);
+  assert.ok(Math.abs(r.savingPerLiter - 3.86) < 1e-12);
+  assert.ok(Math.abs(r.savingPerBottle - 1.93) < 1e-12);
+  assert.equal(r.dailySaving, 7.72);
+  assert.equal(r.monthlySaving, 231.6);
+  assert.equal(r.cheaper, true);
+  assert.ok(Math.abs(r.ratio - 4 / 0.14) < 1e-9);
+  const paid = distilled.analyze({ machinePrice: 38.6 });
+  assert.equal(paid.breakEvenLiters, 10);
+  assert.equal(paid.breakEvenDays, 5);
+  assert.throws(() => distilled.analyze({ hoursPerCycle: 0 }), /positive/);
 });
 
 for (const line of checks) console.log(line);

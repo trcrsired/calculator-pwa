@@ -35,7 +35,7 @@ const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
 
 const versionedAssets = [
   "style.css", "app.js", "wasm.js", "math.js", "units.js", "datecalc.js",
-  "rational.js", "mulshift.js", "calculator.wasm", "manifest.webmanifest",
+  "rational.js", "mulshift.js", "bmi.js", "distilled.js", "language.js", "calculator.wasm", "manifest.webmanifest",
   "icons/icon.svg",
 ].map((name) => `./${name}?v=${stamp}`);
 
@@ -50,6 +50,15 @@ for (const file of await walk(source)) {
       (_match, before, name, after) => `${before}${name}?v=${stamp}${after}`,
     );
     await fs.promises.writeFile(target, stamped);
+  } else if (rel === "sw.js") {
+    // Must precede the generic .js branch or the cache version never changes.
+    let text = await fs.promises.readFile(file, "utf8");
+    text = text.replace(/const VERSION = "[^"]*";/, `const VERSION = "${stamp}";`);
+    text = text.replace(
+      /const ASSETS = \[[\s\S]*?\];/,
+      `const ASSETS = [\n  "./",\n  "./index.html",\n${versionedAssets.map((name) => `  "${name}",`).join("\n")}\n];`,
+    );
+    await fs.promises.writeFile(target, text);
   } else if (rel.endsWith(".js")) {
     let text = await fs.promises.readFile(file, "utf8");
     // ES module imports inside app.js must be stamped too; otherwise the
@@ -60,14 +69,6 @@ for (const file of await walk(source)) {
     if (rel === "app.js") {
       text = text.replace('engine.init("calculator.wasm")', `engine.init("calculator.wasm?v=${stamp}")`);
     }
-    await fs.promises.writeFile(target, text);
-  } else if (rel === "sw.js") {
-    let text = await fs.promises.readFile(file, "utf8");
-    text = text.replace(/const VERSION = "[^"]*";/, `const VERSION = "${stamp}";`);
-    text = text.replace(
-      /const ASSETS = \[[\s\S]*?\];/,
-      `const ASSETS = [\n  "./",\n  "./index.html",\n${versionedAssets.map((name) => `  "${name}",`).join("\n")}\n];`,
-    );
     await fs.promises.writeFile(target, text);
   } else {
     await fs.promises.copyFile(file, target);
