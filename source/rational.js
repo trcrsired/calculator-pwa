@@ -54,14 +54,21 @@ export function coloredSpreads(x, y) {
   const qy = y * y;
   const q = qx + qy;
   if (q === 0) {
-    return { qx, qy, q, blue: null, redQ: -0, red: "N/A (null line)", green: "N/A (null line)" };
+    return {
+      qx, qy, q, blue: null, redQ: -0, red: "N/A (null line)",
+      greenQ: 0, greenDenominator: 0, green: "N/A (null line)",
+    };
   }
   const blue = 1 - qy / q;
+  // Red quadrance is x^2 - y^2; the red spread against the x-axis is 1 + Qy/Qred.
   const redQ = qx - qy;
   const red = redQ === 0 ? "N/A (null line)" : 1 + qy / redQ;
-  const denominator = 4 * x * y;
-  const green = denominator === 0 ? "N/A (null line)" : 1 - ((y - x) ** 2) / denominator;
-  return { qx, qy, q, blue, redQ, red, green };
+  // Green quadrance of (x,y) is 2xy; the NE reference (1,1) has Qgreen = 2,
+  // so their product is the 4xy denominator used by the green spread.
+  const greenQ = 2 * x * y;
+  const greenDenominator = greenQ * 2;
+  const green = greenDenominator === 0 ? "N/A (null line)" : 1 - ((y - x) ** 2) / greenDenominator;
+  return { qx, qy, q, blue, redQ, red, greenQ, greenDenominator, green };
 }
 
 export function quadrea(Q1, Q2, Q3) {

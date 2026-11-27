@@ -14,7 +14,7 @@ import * as mulshift from "../source/mulshift.js";
 import * as bmi from "../source/bmi.js";
 import * as distilled from "../source/distilled.js";
 import { detectLanguage } from "../source/language.js";
-import { BigIntCalculator, BigIntError } from "../source/bigint.js";
+import { BigIntCalculator, BigIntError, pow, powMod } from "../source/bigint.js";
 import * as dca from "../source/dca.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -189,6 +189,8 @@ check("rational trigonometry", () => {
   const colors = rational.coloredSpreads(3, 4);
   assert.ok(Math.abs(colors.blue - 9 / 25) < 1e-12);
   assert.ok(Math.abs(colors.red - (1 + 16 / (9 - 16))) < 1e-12);
+  assert.equal(colors.greenQ, 24);
+  assert.equal(colors.greenDenominator, 48);
   assert.ok(Math.abs(colors.green - (1 - 1 / 48)) < 1e-12);
   const triangle = rational.triangleFromQuadrances(9, 16, 25); // 3-4-5 right triangle
   assert.equal(triangle.s3, 1);
@@ -236,6 +238,34 @@ check("big integer division truncates and mod keeps remainder", () => {
   assert.equal(calc.apply("mod", -7n, 3n), -1n);
   assert.throws(() => calc.apply("/", 1n, 0n), (error) => error instanceof BigIntError && error.code === "biDivZero");
   assert.throws(() => calc.apply("mod", 1n, 0n), /divide by zero/);
+});
+
+check("big integer power and modular power", () => {
+  assert.equal(pow(2n, 100n), 1n << 100n);
+  assert.equal(pow(3n, 0n), 1n);
+  assert.equal(pow(-2n, 3n), -8n);
+  assert.throws(() => pow(2n, -1n), (error) => error instanceof BigIntError && error.code === "biExp");
+  assert.throws(() => pow(2n, 10001n), (error) => error.code === "biTooLarge");
+  assert.equal(powMod(7n, 13n, 1000n), 407n);
+  assert.equal(powMod(2n, 10n, -1000n), 24n);
+  assert.equal(powMod(1002n, 5n, 1000n), 32n);
+  assert.throws(() => powMod(2n, 3n, 0n), /divide by zero/);
+
+  const calc = new BigIntCalculator();
+  calc.digit("2");
+  calc.operator("^");
+  calc.digit("1"); calc.digit("0");
+  assert.equal(calc.equals().result, 1024n);
+
+  const modular = new BigIntCalculator();
+  modular.digit("2");
+  modular.startPowMod();
+  for (const digit of "10") modular.digit(digit);
+  modular.operator("mod");
+  for (const digit of "1000") modular.digit(digit);
+  const result = modular.equals();
+  assert.equal(result.result, 24n);
+  assert.equal(result.expression, "2 ^ 10 mod 1000 =");
 });
 
 check("big integer entry, repeat equals and sign", () => {

@@ -95,6 +95,13 @@ const I18N = {
     bmiValue: "BMI", bmiCategory: "Category", bmiHealthy: "Healthy weight range",
     bmiTarget: "Weight at BMI 22", bmiRange: "BMI ranges",
     catUnderweight: "Underweight", catNormal: "Normal", catOverweight: "Overweight", catObese: "Obese",
+    ratBlueQ: "Blue Q (Euclidean)", ratBlueSpread: "Blue spread",
+    ratRedQ: "Red Q (Minkowski)", ratRedSpread: "Red spread",
+    ratGreenQ: "Green Q (multiplicative)", ratGreenSpread: "Green spread (vs ↗️)",
+    ratSpreadGeneral: "Spread vs ↗️ (general)",
+    ratSpreadS: "spread s", ratHeightQ: "Q(height)", ratHeight: "height", ratSlopeQ: "slope Q",
+    ratTwoHeight: "two-station height", ratHeightQuadrance: "height quadrance",
+    ratHeightHint: "Example: stand 100 m from a mountain, measure 30° to the summit. Spread s = sin²30° = 0.25, so Q(height) = 100² × 0.25/(1−0.25) = 3333.33 m² and the height is about 57.735 m — no tangent table needed.",
     waterHours: "Hours per cycle", waterLiters: "Litres per cycle", waterPower: "Power (W)",
     waterPrice: "Electricity ($/kWh)", waterBottleMl: "Bottle volume (mL)",
     waterBottlePrice: "Bottle price ($)", waterDaily: "Daily use (L)",
@@ -127,6 +134,8 @@ const I18N = {
     settingsHint: "All calculations run locally.",
     ttsLabel: "Speak results", resultPrefix: "Result is",
     biDivZero: "Cannot divide by zero", biInvalid: "Only integers are allowed",
+    biExp: "Exponent must be a non-negative integer", biTooLarge: "Exponent is too large",
+    biPowModIncomplete: "Enter exponent, then mod, then modulus",
     moreFunctions: "More functions ▾", hideFunctions: "Hide extra operators ▴",
     historyTitle: "History", memoryTitle: "Memory", emptyHistory: "No calculations yet",
     emptyMemory: "Memory is empty", clear: "Clear", clearAll: "Clear all",
@@ -146,6 +155,13 @@ const I18N = {
     bmiValue: "BMI", bmiCategory: "分类", bmiHealthy: "健康体重范围",
     bmiTarget: "BMI 为 22 时的体重", bmiRange: "BMI 区间",
     catUnderweight: "偏瘦", catNormal: "正常", catOverweight: "超重", catObese: "肥胖",
+    ratBlueQ: "蓝色方距（欧氏）", ratBlueSpread: "蓝色分散",
+    ratRedQ: "红色方距（闵可夫斯基）", ratRedSpread: "红色分散",
+    ratGreenQ: "绿色方距（乘法）", ratGreenSpread: "绿色分散（相对 ↗️）",
+    ratSpreadGeneral: "分散 相对 ↗️（通用）",
+    ratSpreadS: "分散 s", ratHeightQ: "高度方距 Q", ratHeight: "高度", ratSlopeQ: "斜率方距 Q",
+    ratTwoHeight: "双站测高", ratHeightQuadrance: "高度方距",
+    ratHeightHint: "示例：站在距山 100 米处，测得山顶仰角 30°。分散 s = sin²30° = 0.25，因此高度方距 Q = 100² × 0.25/(1−0.25) = 3333.33 平方米，高度约 57.735 米——无需查正切表。",
     waterHours: "每周期小时数", waterLiters: "每周期升数", waterPower: "功率 (瓦)",
     waterPrice: "电价 (美元/千瓦时)", waterBottleMl: "瓶装容量 (毫升)",
     waterBottlePrice: "瓶装价格 (美元)", waterDaily: "每日用水 (升)",
@@ -178,6 +194,8 @@ const I18N = {
     settingsHint: "所有计算均在本地完成。",
     ttsLabel: "朗读结果", resultPrefix: "结果是",
     biDivZero: "不能除以零", biInvalid: "只允许整数",
+    biExp: "指数必须是非负整数", biTooLarge: "指数过大",
+    biPowModIncomplete: "请先输入指数，再按 mod，最后输入模数",
     moreFunctions: "更多函数 ▾", hideFunctions: "收起运算符 ▴",
     historyTitle: "历史记录", memoryTitle: "内存", emptyHistory: "暂无计算记录",
     emptyMemory: "内存为空", clear: "清除", clearAll: "全部清除",
@@ -542,6 +560,7 @@ function keypadFor(mode) {
       key("1", "digit:1"), key("2", "digit:2"), key("3", "digit:3"), key("−", "bi:op:-", "op"),
       key("±", "bi:negate", "fn"), key("0", "digit:0"), key("=", "bi:equals", "equals"),
       key("+", "bi:op:+", "op"),
+      key("xʸ", "bi:op:^", "fn", 2), key("xʸ mod n", "bi:powmod", "fn", 2),
     ];
   }
 
@@ -661,6 +680,7 @@ function renderBigKeypad() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "key" + (item.cls ? " " + item.cls : "");
+    if (item.span > 1) button.classList.add("wide");
     button.textContent = trKey(item.rawLabel || item.label);
     button.dataset.index = String(index);
     return button;
@@ -762,6 +782,7 @@ function standardAction(command, extra) {
 function bigintAction(command, extra) {
   switch (command) {
     case "op": bigcalc.operator(extra); break;
+    case "powmod": bigcalc.startPowMod(); break;
     case "ce": bigcalc.clearEntry(); break;
     case "clear": bigcalc.clearAll(); break;
     case "back": bigcalc.backspace(); break;
@@ -1239,6 +1260,11 @@ function fmt(value) {
   return typeof value === "number" && Number.isFinite(value) ? math.format(value) : String(value);
 }
 
+function localizeRationalError(message) {
+  if (state.language !== "zh") return message;
+  return String(message).replace(/quadrance/gi, "方距").replace(/spread/gi, "分散");
+}
+
 function updateRational() {
   const view = state.rational.view;
   try {
@@ -1256,12 +1282,13 @@ function updateRational() {
         `spread to y-axis = ${fmt(spreadY)}`;
       const colors = rational.coloredSpreads(vector.x, vector.y);
       const rows = [
-        ["Blue Q (Euclidean)", fmt(colors.q)],
-        ["Blue spread", fmt(colors.blue)],
-        ["Red Q (Minkowski)", fmt(colors.redQ)],
-        ["Red spread", fmt(colors.red)],
-        ["Green spread (vs ↗️)", fmt(colors.green)],
-        ["Spread vs ↗️ (general)", fmt(rational.spread(vector, { x: 1, y: 1 }))],
+        [tr("ratBlueQ"), fmt(colors.q)],
+        [tr("ratBlueSpread"), fmt(colors.blue)],
+        [tr("ratRedQ"), fmt(colors.redQ)],
+        [tr("ratRedSpread"), fmt(colors.red)],
+        [tr("ratGreenQ"), fmt(colors.greenQ)],
+        [tr("ratGreenSpread"), fmt(colors.green)],
+        [tr("ratSpreadGeneral"), fmt(rational.spread(vector, { x: 1, y: 1 }))],
       ];
       els.rvColors.replaceChildren(...rows.map(([label, value]) => {
         const row = document.createElement("div");
@@ -1289,21 +1316,21 @@ function updateRational() {
       const spread = rational.spreadFromAngle(angle, "deg");
       const heightQ = rational.heightQuadrance(distanceToBase * distanceToBase, spread);
       els.rhResult.textContent =
-        `spread s = ${fmt(spread)}\n` +
-        `Q(height) = ${fmt(heightQ)} m²\n` +
-        `height = ${fmt(Math.sqrt(heightQ))} m\n` +
-        `slope Q = ${fmt(distanceToBase * distanceToBase + heightQ)} m²`;
+        `${tr("ratSpreadS")} = ${fmt(spread)}\n` +
+        `${tr("ratHeightQ")} = ${fmt(heightQ)} m²\n` +
+        `${tr("ratHeight")} = ${fmt(Math.sqrt(heightQ))} m\n` +
+        `${tr("ratSlopeQ")} = ${fmt(distanceToBase * distanceToBase + heightQ)} m²`;
       const base = ratNumber(els.rhBase);
       const sA = ratNumber(els.rhSA);
       const sB = ratNumber(els.rhSB);
       const height = rational.heightFromTwoStations(base, sA, sB);
       els.rhTwoResult.textContent =
-        `two-station height = ${fmt(height)} m\n` +
-        `height quadrance = ${fmt(height * height)} m²`;
+        `${tr("ratTwoHeight")} = ${fmt(height)} m\n` +
+        `${tr("ratHeightQuadrance")} = ${fmt(height * height)} m²`;
     }
   } catch (error) {
     const target = view === "vector" ? els.rvResult : view === "triangle" ? els.rtResult : els.rhResult;
-    target.textContent = error.message || "Invalid input";
+    target.textContent = localizeRationalError(error.message || "Invalid input");
   }
 }
 
@@ -1605,15 +1632,38 @@ els.themeBtn.addEventListener("click", () => {
   saveSettings();
 });
 
-els.copyBtn.addEventListener("click", async () => {
-  const text = els.result.textContent;
+async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     els.status.textContent = "Copied result";
+    return true;
   } catch {
     els.status.textContent = "Copy is unavailable in this context";
+    return false;
   }
-});
+}
+
+async function copyResultElement(element) {
+  if (await copyText(element.textContent)) {
+    element.classList.add("copied");
+    setTimeout(() => element.classList.remove("copied"), 600);
+  }
+}
+
+els.copyBtn.addEventListener("click", () => copyResultElement(els.result));
+// Every computed result is tappable; keyboard users get Enter/Space as well.
+for (const element of document.querySelectorAll(".result, .date-result")) {
+  if (!element.hasAttribute("tabindex")) element.setAttribute("tabindex", "0");
+  element.title = "Tap to copy result";
+  element.addEventListener("click", () => copyResultElement(element));
+  element.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      copyResultElement(element);
+    }
+  });
+}
 
 els.clearHistory.addEventListener("click", () => {
   state.history = [];
@@ -1694,6 +1744,12 @@ document.addEventListener("keydown", (event) => {
     runAction(state.mode === "programmer" ? `pg:digit:${key}` : `digit:${key}`);
     event.preventDefault();
     return;
+  }
+  if (state.mode === "bigint" && key === "^") {
+    runAction("bi:op:^"); event.preventDefault(); return;
+  }
+  if (state.mode === "bigint" && key.toLowerCase() === "p") {
+    runAction("bi:powmod"); event.preventDefault(); return;
   }
   if ("+-*/".includes(key)) {
     const op = { "+": "+", "-": "-", "*": "*", "/": "/" }[key];

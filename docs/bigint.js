@@ -14,6 +14,38 @@ function divideByZero() {
   return new BigIntError("biDivZero", "Cannot divide by zero");
 }
 
+// Exponentiation by squaring.  Division-free and exact for any base.
+export function pow(base, exponent) {
+  if (exponent < 0n) throw new BigIntError("biExp", "Exponent must be a non-negative integer");
+  if (exponent > 10000n) throw new BigIntError("biTooLarge", "Exponent is too large");
+  let result = 1n;
+  let current = base;
+  let power = exponent;
+  while (power > 0n) {
+    if (power & 1n) result *= current;
+    power >>= 1n;
+    if (power > 0n) current *= current;
+  }
+  return result;
+}
+
+// Modular exponentiation: (base ^ exponent) mod modulus, never building the
+// enormous intermediate power.  A negative modulus is normalised to positive.
+export function powMod(base, exponent, modulus) {
+  if (modulus === 0n) throw divideByZero();
+  if (exponent < 0n) throw new BigIntError("biExp", "Exponent must be a non-negative integer");
+  const m = modulus < 0n ? -modulus : modulus;
+  let result = 1n % m;
+  let current = ((base % m) + m) % m;
+  let power = exponent;
+  while (power > 0n) {
+    if (power & 1n) result = (result * current) % m;
+    power >>= 1n;
+    if (power > 0n) current = (current * current) % m;
+  }
+  return result;
+}
+
 export class BigIntCalculator {
   constructor() {
     this.reset();
@@ -28,6 +60,9 @@ export class BigIntCalculator {
     this.waiting = true;
     this.justEvaluated = false;
     this.expression = "";
+    this.powmodStage = null; // null | "exponent" | "modulus"
+    this.powmodBase = 0n;
+    this.powmodExponent = 0n;
   }
 
   value() {
@@ -83,12 +118,32 @@ export class BigIntCalculator {
       case "mod":
         if (right === 0n) throw divideByZero();
         return left % right; // remainder has the sign of the dividend
+      case "^": return pow(left, right);
       default:
         throw new BigIntError("biInvalid", "Unknown operator");
     }
   }
 
+  // Three-step powmod: base [xʸ mod n] exponent [mod] modulus [=].
+  startPowMod() {
+    this.powmodBase = this.value();
+    this.powmodStage = "exponent";
+    this.pending = null;
+    this.lastOp = null;
+    this.expression = `${this.powmodBase} ^ (mod n)`;
+    this.waiting = true;
+    this.justEvaluated = false;
+  }
+
   operator(op) {
+    if (this.powmodStage === "exponent" && op === "mod") {
+      this.powmodExponent = this.value();
+      this.powmodStage = "modulus";
+      this.expression = `${this.powmodBase} ^ ${this.powmodExponent} mod`;
+      this.waiting = true;
+      return;
+    }
+    this.powmodStage = null;
     if (this.pending && !this.waiting) {
       const value = this.value();
       this.accumulator = this.apply(this.pending, this.accumulator, value);
@@ -103,6 +158,24 @@ export class BigIntCalculator {
   }
 
   equals() {
+    if (this.powmodStage === "modulus") {
+      const modulus = this.value();
+      const result = powMod(this.powmodBase, this.powmodExponent, modulus);
+      const expression = `${this.powmodBase} ^ ${this.powmodExponent} mod ${modulus} =`;
+      this.powmodStage = null;
+      this.accumulator = result;
+      this.lastOp = null;
+      this.lastOperand = modulus;
+      this.pending = null;
+      this.waiting = true;
+      this.justEvaluated = true;
+      this.entry = result.toString();
+      this.expression = expression;
+      return { expression, result };
+    }
+    if (this.powmodStage === "exponent") {
+      throw new BigIntError("biPowModIncomplete", "Enter the exponent, then mod, then the modulus");
+    }
     const value = this.value();
     let result;
     let expression;

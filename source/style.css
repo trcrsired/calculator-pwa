@@ -269,6 +269,8 @@ body[data-mode="bigint"] #bigintView { height: 100%; }
 }
 .result::-webkit-scrollbar { display: none; }
 .result.error { color: var(--op); font-size: clamp(20px, 6vw, 32px); }
+.result, .date-result { cursor: pointer; }
+.result.copied, .date-result.copied { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mem-badge {
   position: absolute; left: 16px; top: 40px;
   color: var(--accent); font-size: 14px; font-weight: 700;
