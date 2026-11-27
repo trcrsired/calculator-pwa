@@ -148,7 +148,8 @@ button { color: inherit; cursor: pointer; }
   font-size: 16px;
   text-align: left;
 }
-.nav-item span { width: 26px; text-align: center; color: var(--muted); font-size: 20px; }
+.nav-item span:first-child { width: 26px; min-width: 26px; text-align: center; color: var(--muted); font-size: 20px; }
+.nav-item .nav-text { white-space: nowrap; }
 .nav-item.active { background: var(--surface-2); color: var(--accent); }
 .nav-item.active span { color: var(--accent); }
 .drawer-divider { height: 1px; background: var(--border); margin: 10px 8px; }
@@ -234,6 +235,8 @@ body[data-mode="scientific"] #calcView { height: 100%; }
   border-radius: 6px;
 }
 .group-toggle:hover { background: var(--surface-2); color: var(--text); }
+.tts-toggle { left: 84px; }
+.tts-toggle[aria-pressed="true"] { color: var(--accent); }
 
 .expression {
   width: 100%;

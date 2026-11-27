@@ -5,12 +5,12 @@
 // register conversion.  All UI state lives here; the engine never touches
 // the DOM or browser storage.
 
-import { Engine } from "./wasm.js?v=20261127153038";
-import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127153038";
-import * as units from "./units.js?v=20261127153038";
-import * as datecalc from "./datecalc.js?v=20261127153038";
-import * as rational from "./rational.js?v=20261127153038";
-import * as mulshift from "./mulshift.js?v=20261127153038";
+import { Engine } from "./wasm.js?v=20261127153510";
+import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127153510";
+import * as units from "./units.js?v=20261127153510";
+import * as datecalc from "./datecalc.js?v=20261127153510";
+import * as rational from "./rational.js?v=20261127153510";
+import * as mulshift from "./mulshift.js?v=20261127153510";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -19,6 +19,7 @@ const els = {
   calcView: $("calcView"), dateView: $("dateView"), converterView: $("converterView"),
   historyView: $("historyView"), memoryView: $("memoryView"), settingsView: $("settingsView"),
   expression: $("expression"), result: $("result"), memBadge: $("memBadge"), groupBtn: $("groupBtn"),
+  ttsBtn: $("ttsBtn"),
   memBar: $("memBar"), keypad: $("keypad"), progExtras: $("progExtras"), baseDisplay: $("baseDisplay"),
   opsToggle: $("opsToggle"), opsPanel: $("opsPanel"), opsButtons: $("opsButtons"),
   wordRow: $("wordRow"), signedBtn: $("signedBtn"), bitPanel: $("bitPanel"),
@@ -41,6 +42,7 @@ const els = {
   historyList: $("historyList"), clearHistory: $("clearHistory"),
   memoryList: $("memoryList"), clearMemory: $("clearMemory"),
   setTheme: $("setTheme"), setLang: $("setLang"), setPrecision: $("setPrecision"), setGrouping: $("setGrouping"),
+  setTTS: $("setTTS"),
   setGroupSep: $("setGroupSep"), setDecimalSep: $("setDecimalSep"), setAngle: $("setAngle"),
   status: $("status"),
 };
@@ -69,6 +71,7 @@ const I18N = {
     sepComma: "Comma (,)", sepSpace: "Space", sepApostrophe: "Apostrophe (')", sepPoint: "Point (.)",
     angleLabel: "Angles", angleDeg: "Degrees", angleRad: "Radians", angleGrad: "Gradians",
     settingsHint: "All calculations run locally.",
+    ttsLabel: "Speak results", resultPrefix: "Result is",
     moreFunctions: "More functions ▾", hideFunctions: "Hide extra operators ▴",
     historyTitle: "History", memoryTitle: "Memory", emptyHistory: "No calculations yet",
     emptyMemory: "Memory is empty", clear: "Clear", clearAll: "Clear all",
@@ -85,6 +88,7 @@ const I18N = {
     sepComma: "逗号 (,)", sepSpace: "空格", sepApostrophe: "撇号 (')", sepPoint: "句点 (.)",
     angleLabel: "角度单位", angleDeg: "度", angleRad: "弧度", angleGrad: "梯度",
     settingsHint: "所有计算均在本地完成。",
+    ttsLabel: "朗读结果", resultPrefix: "结果是",
     moreFunctions: "更多函数 ▾", hideFunctions: "收起运算符 ▴",
     historyTitle: "历史记录", memoryTitle: "内存", emptyHistory: "暂无计算记录",
     emptyMemory: "内存为空", clear: "清除", clearAll: "全部清除",
@@ -107,6 +111,22 @@ function trKey(label) {
   return (KEY_TRANSLATIONS[state.language] || {})[label] || label;
 }
 
+function speakResult(text) {
+  if (!state.tts || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(`${tr("resultPrefix")} ${text}`);
+    utterance.lang = state.language === "zh" ? "zh-CN" : "en-US";
+    utterance.rate = 1;
+    window.speechSynthesis.speak(utterance);
+  } catch { /* speech synthesis is optional */ }
+}
+
+function syncTTS() {
+  if (els.setTTS) els.setTTS.checked = state.tts;
+  els.ttsBtn.setAttribute("aria-pressed", state.tts ? "true" : "false");
+}
+
 function applyLanguage() {
   for (const element of document.querySelectorAll("[data-i18n]")) {
     element.textContent = tr(element.dataset.i18n);
@@ -123,6 +143,7 @@ const state = {
   mode: "standard",
   theme: "system",
   language: "en",
+  tts: false,
   history: [],
   scientific: { text: "", inverse: false, hyperbolic: false, angle: "deg" },
   programmer: {
@@ -158,6 +179,7 @@ function loadSettings() {
   });
   state.theme = saved.theme || "system";
   state.language = saved.language === "zh" ? "zh" : "en";
+  state.tts = saved.tts === true;
   sci.angle = saved.angle || "deg";
   math.angleMode = sci.angle;
   try {
@@ -173,6 +195,7 @@ function saveSettings() {
     localStorage.setItem("calculator.settings.v1", JSON.stringify({
       theme: state.theme,
       language: state.language,
+      tts: state.tts,
       decimalPlaces: math.settings.decimalPlaces,
       digitGrouping: math.settings.digitGrouping,
       groupSeparator: math.settings.groupSeparator,
@@ -205,6 +228,7 @@ function syncGroupButton() {
 function syncSettingsUI() {
   applyLanguage();
   syncGroupButton();
+  syncTTS();
   els.setPrecision.value = String(math.settings.decimalPlaces);
   els.setGrouping.checked = math.settings.digitGrouping;
   els.setGroupSep.value = math.settings.groupSeparator;
@@ -561,7 +585,11 @@ function standardAction(command, extra) {
     case "op": standard.operator(extra); break;
     case "equals": {
       const result = standard.equals();
-      if (result) addHistory(result.expression, math.format(result.result));
+      if (result) {
+        const text = math.format(result.result);
+        addHistory(result.expression, text);
+        speakResult(text);
+      }
       break;
     }
     case "unary": standard.unary(extra); break;
@@ -652,6 +680,7 @@ function scientificAction(command, extra) {
       setDisplay(formatted, expression);
       sci.text = formatted;
       addHistory(expression, formatted);
+      speakResult(formatted);
       break;
     }
     default: break;
@@ -802,6 +831,7 @@ function programmerAction(command, extra) {
       pg.waiting = true;
       updateProgrammerDisplay(expression);
       addHistory(expression, result);
+      speakResult(result);
       break;
     }
     case "negate":
@@ -1173,6 +1203,16 @@ els.memBar.addEventListener("click", (event) => {
   else memoryAction(button.dataset.memory);
 });
 
+function toggleTTS() {
+  state.tts = !state.tts;
+  syncTTS();
+  saveSettings();
+  if (state.tts) speakResult(els.result.textContent);
+}
+
+els.ttsBtn.addEventListener("click", toggleTTS);
+els.setTTS.addEventListener("change", toggleTTS);
+
 els.groupBtn.addEventListener("click", () => {
   math.settings.digitGrouping = !math.settings.digitGrouping;
   syncGroupButton();
@@ -1349,7 +1389,7 @@ async function boot() {
   populateConverter();
   setMode("standard");
   try {
-    const version = await engine.init("calculator.wasm?v=20261127153038");
+    const version = await engine.init("calculator.wasm?v=20261127153510");
     els.status.textContent = `wasm v${version} · C++26 bit engine · fast_io floating point · offline ready`;
     if (installPrompt) els.status.textContent += " · installable";
     refreshDisplays();

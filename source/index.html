@@ -55,6 +55,8 @@
         <div id="display" class="display">
           <button id="groupBtn" class="group-toggle" type="button"
             title="Toggle thousands separator" aria-label="Toggle thousands separator">1234</button>
+          <button id="ttsBtn" class="group-toggle tts-toggle" type="button"
+            title="Toggle spoken results" aria-label="Toggle spoken results" aria-pressed="false">🔊</button>
           <div id="expression" class="expression" aria-live="polite"></div>
           <div id="result" class="result" aria-live="polite" tabindex="0">0</div>
           <div id="memBadge" class="mem-badge" hidden>M</div>
@@ -240,6 +242,7 @@
           </select>
         </label>
         <label class="check"><input id="setGrouping" type="checkbox"> <span data-i18n="groupingLabel">Digit grouping</span></label>
+        <label class="check"><input id="setTTS" type="checkbox"> <span data-i18n="ttsLabel">Speak results</span></label>
         <label class="field"><span data-i18n="groupSepLabel">Group separator</span>
           <select id="setGroupSep"><option value="," data-i18n="sepComma">Comma (,)</option><option value=" " data-i18n="sepSpace">Space</option><option value="'" data-i18n="sepApostrophe">Apostrophe (')</option></select>
         </label>
