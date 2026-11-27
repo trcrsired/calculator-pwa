@@ -5,12 +5,12 @@
 // register conversion.  All UI state lives here; the engine never touches
 // the DOM or browser storage.
 
-import { Engine } from "./wasm.js?v=20261127134949";
-import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127134949";
-import * as units from "./units.js?v=20261127134949";
-import * as datecalc from "./datecalc.js?v=20261127134949";
-import * as rational from "./rational.js?v=20261127134949";
-import * as mulshift from "./mulshift.js?v=20261127134949";
+import { Engine } from "./wasm.js?v=20261127135230";
+import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127135230";
+import * as units from "./units.js?v=20261127135230";
+import * as datecalc from "./datecalc.js?v=20261127135230";
+import * as rational from "./rational.js?v=20261127135230";
+import * as mulshift from "./mulshift.js?v=20261127135230";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -390,11 +390,15 @@ function runAction(action) {
   }
   try {
     switch (group) {
-      case "digit":
-        if (state.mode === "programmer") programmerDigit(extra);
-        else if (state.mode === "scientific") appendScientific(extra);
-        else { standard.digit(extra); displayStandard(); }
+      case "digit": {
+        // Standard/Scientific actions are "digit:3"; programmer actions are
+        // "pg:digit:3".  Accept the digit from either position.
+        const value = extra ?? command;
+        if (state.mode === "programmer") programmerDigit(value);
+        else if (state.mode === "scientific") appendScientific(value);
+        else { standard.digit(value); displayStandard(); }
         break;
+      }
       case "std":
         standardAction(command, extra);
         break;
@@ -1205,7 +1209,7 @@ async function boot() {
   populateConverter();
   setMode("standard");
   try {
-    const version = await engine.init("calculator.wasm?v=20261127134949");
+    const version = await engine.init("calculator.wasm?v=20261127135230");
     els.status.textContent = `wasm v${version} · C++26 bit engine · fast_io floating point · offline ready`;
     if (installPrompt) els.status.textContent += " · installable";
     refreshDisplays();

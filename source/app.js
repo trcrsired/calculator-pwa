@@ -390,11 +390,15 @@ function runAction(action) {
   }
   try {
     switch (group) {
-      case "digit":
-        if (state.mode === "programmer") programmerDigit(extra);
-        else if (state.mode === "scientific") appendScientific(extra);
-        else { standard.digit(extra); displayStandard(); }
+      case "digit": {
+        // Standard/Scientific actions are "digit:3"; programmer actions are
+        // "pg:digit:3".  Accept the digit from either position.
+        const value = extra ?? command;
+        if (state.mode === "programmer") programmerDigit(value);
+        else if (state.mode === "scientific") appendScientific(value);
+        else { standard.digit(value); displayStandard(); }
         break;
+      }
       case "std":
         standardAction(command, extra);
         break;
