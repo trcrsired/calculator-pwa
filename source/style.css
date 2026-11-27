@@ -325,6 +325,33 @@ body[data-mode="scientific"] #calcView { height: 100%; }
 .bit.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .bit-label { color: var(--muted); font-size: 9px; }
 
+.ops-toggle {
+  flex: 0 0 auto;
+  align-self: stretch;
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: clamp(13px, 2vw, 16px);
+}
+.ops-toggle[hidden] { display: none; }
+.ops-panel {
+  flex: 0 0 auto;
+  max-height: 34vh;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.ops-panel[hidden] { display: none; }
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(64px, 12vw, 92px), 1fr));
+  gap: 6px;
+}
+.ops-grid .key { min-height: 42px; font-size: clamp(12px, 2vw, 16px); border-radius: 6px; }
+
 .keypad {
   flex: 1 1 auto;
   display: grid;

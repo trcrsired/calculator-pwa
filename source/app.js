@@ -20,6 +20,7 @@ const els = {
   historyView: $("historyView"), memoryView: $("memoryView"), settingsView: $("settingsView"),
   expression: $("expression"), result: $("result"), memBadge: $("memBadge"), groupBtn: $("groupBtn"),
   memBar: $("memBar"), keypad: $("keypad"), progExtras: $("progExtras"), baseDisplay: $("baseDisplay"),
+  opsToggle: $("opsToggle"), opsPanel: $("opsPanel"), opsButtons: $("opsButtons"),
   wordRow: $("wordRow"), signedBtn: $("signedBtn"), bitPanel: $("bitPanel"),
   dateMode: $("dateMode"), dateDiff: $("dateDiff"), dateAdd: $("dateAdd"),
   dateFrom: $("dateFrom"), dateTo: $("dateTo"), dateDiffResult: $("dateDiffResult"),
@@ -39,7 +40,7 @@ const els = {
   msTable: $("msTable"), msCode: $("msCode"),
   historyList: $("historyList"), clearHistory: $("clearHistory"),
   memoryList: $("memoryList"), clearMemory: $("clearMemory"),
-  setTheme: $("setTheme"), setPrecision: $("setPrecision"), setGrouping: $("setGrouping"),
+  setTheme: $("setTheme"), setLang: $("setLang"), setPrecision: $("setPrecision"), setGrouping: $("setGrouping"),
   setGroupSep: $("setGroupSep"), setDecimalSep: $("setDecimalSep"), setAngle: $("setAngle"),
   status: $("status"),
 };
@@ -55,9 +56,73 @@ const MODE_NAMES = {
   history: "History", memory: "Memory", settings: "Settings",
 };
 
+const I18N = {
+  en: {
+    navStandard: "Standard", navScientific: "Scientific", navProgrammer: "Programmer",
+    navDate: "Date Calculation", navRational: "Rational Trig", navMulshift: "Mulshift",
+    navHistory: "History", navMemory: "Memory", navSettings: "Settings",
+    viewDate: "Date Calculation", viewRational: "Rational Trigonometry",
+    viewMulshift: "Mulshift — divide without division",
+    themeLabel: "Theme", themeSystem: "System", themeDark: "Dark", themeLight: "Light",
+    languageLabel: "Language", precisionLabel: "Decimal places", precisionAuto: "Auto (shortest)",
+    groupingLabel: "Digit grouping", groupSepLabel: "Group separator", decimalSepLabel: "Decimal separator",
+    sepComma: "Comma (,)", sepSpace: "Space", sepApostrophe: "Apostrophe (')", sepPoint: "Point (.)",
+    angleLabel: "Angles", angleDeg: "Degrees", angleRad: "Radians", angleGrad: "Gradians",
+    settingsHint: "All calculations run locally.",
+    moreFunctions: "More functions ▾", hideFunctions: "Hide extra operators ▴",
+    historyTitle: "History", memoryTitle: "Memory", emptyHistory: "No calculations yet",
+    emptyMemory: "Memory is empty", clear: "Clear", clearAll: "Clear all",
+  },
+  zh: {
+    navStandard: "标准", navScientific: "科学", navProgrammer: "程序员",
+    navDate: "日期计算", navRational: "有理三角", navMulshift: "乘移位",
+    navHistory: "历史记录", navMemory: "内存", navSettings: "设置",
+    viewDate: "日期计算", viewRational: "有理三角学",
+    viewMulshift: "乘移位 — 免除法",
+    themeLabel: "主题", themeSystem: "跟随系统", themeDark: "深色", themeLight: "浅色",
+    languageLabel: "语言", precisionLabel: "小数位数", precisionAuto: "自动（最短）",
+    groupingLabel: "数字分组", groupSepLabel: "千位分隔符", decimalSepLabel: "小数点",
+    sepComma: "逗号 (,)", sepSpace: "空格", sepApostrophe: "撇号 (')", sepPoint: "句点 (.)",
+    angleLabel: "角度单位", angleDeg: "度", angleRad: "弧度", angleGrad: "梯度",
+    settingsHint: "所有计算均在本地完成。",
+    moreFunctions: "更多函数 ▾", hideFunctions: "收起运算符 ▴",
+    historyTitle: "历史记录", memoryTitle: "内存", emptyHistory: "暂无计算记录",
+    emptyMemory: "内存为空", clear: "清除", clearAll: "全部清除",
+  },
+};
+
+const KEY_TRANSLATIONS = {
+  zh: {
+    "AND": "与", "OR": "或", "XOR": "异或", "NOT": "非", "NAND": "与非", "NOR": "或非",
+    "MOD": "取余", "CLR": "清除", "Ans": "答案", "Rand": "随机", "mod": "取余",
+    "floor": "向下取整", "ceil": "向上取整", "2nd": "第二功能", "hyp": "双曲",
+  },
+};
+
+function tr(key) {
+  return (I18N[state.language] || I18N.en)[key] ?? I18N.en[key] ?? key;
+}
+
+function trKey(label) {
+  return (KEY_TRANSLATIONS[state.language] || {})[label] || label;
+}
+
+function applyLanguage() {
+  for (const element of document.querySelectorAll("[data-i18n]")) {
+    element.textContent = tr(element.dataset.i18n);
+  }
+  const modeKey = { standard: "navStandard", scientific: "navScientific", programmer: "navProgrammer",
+    date: "navDate", rational: "navRational", mulshift: "navMulshift", history: "navHistory",
+    memory: "navMemory", settings: "navSettings" }[state.mode];
+  els.title.textContent = modeKey ? tr(modeKey) : (MODE_NAMES[state.mode] || state.mode);
+  els.opsToggle.textContent = state.opsExpanded ? tr("hideFunctions") : tr("moreFunctions");
+  if (els.setLang) els.setLang.value = state.language;
+}
+
 const state = {
   mode: "standard",
   theme: "system",
+  language: "en",
   history: [],
   scientific: { text: "", inverse: false, hyperbolic: false, angle: "deg" },
   programmer: {
@@ -67,6 +132,7 @@ const state = {
   date: { mode: "difference", sign: 1 },
   converter: { category: "currency" },
   rational: { view: "vector" },
+  opsExpanded: false,
 };
 
 const pg = state.programmer;
@@ -91,6 +157,7 @@ function loadSettings() {
     decimalSeparator: saved.decimalSeparator ?? ".",
   });
   state.theme = saved.theme || "system";
+  state.language = saved.language === "zh" ? "zh" : "en";
   sci.angle = saved.angle || "deg";
   math.angleMode = sci.angle;
   try {
@@ -105,6 +172,7 @@ function saveSettings() {
   try {
     localStorage.setItem("calculator.settings.v1", JSON.stringify({
       theme: state.theme,
+      language: state.language,
       decimalPlaces: math.settings.decimalPlaces,
       digitGrouping: math.settings.digitGrouping,
       groupSeparator: math.settings.groupSeparator,
@@ -135,6 +203,7 @@ function syncGroupButton() {
 }
 
 function syncSettingsUI() {
+  applyLanguage();
   syncGroupButton();
   els.setPrecision.value = String(math.settings.decimalPlaces);
   els.setGrouping.checked = math.settings.digitGrouping;
@@ -173,7 +242,7 @@ function addHistory(expression, result) {
 
 function renderHistory() {
   if (!state.history.length) {
-    els.historyList.innerHTML = '<div class="empty">No calculations yet</div>';
+    els.historyList.innerHTML = `<div class="empty">${tr("emptyHistory")}</div>`;
     return;
   }
   els.historyList.replaceChildren(...state.history.map((entry, index) => {
@@ -203,7 +272,7 @@ function restoreHistory(index) {
 
 function renderMemory() {
   if (!standard.memory.length) {
-    els.memoryList.innerHTML = '<div class="empty">Memory is empty</div>';
+    els.memoryList.innerHTML = `<div class="empty">${tr("emptyMemory")}</div>`;
     els.memBadge.hidden = true;
     return;
   }
@@ -241,6 +310,7 @@ function setMode(mode) {
   state.mode = mode;
   document.body.dataset.mode = mode;
   els.title.textContent = MODE_NAMES[mode] || mode;
+  applyLanguage();
   for (const button of els.drawer.querySelectorAll(".nav-item")) {
     button.classList.toggle("active", button.dataset.mode === mode);
   }
@@ -255,10 +325,12 @@ function setMode(mode) {
   els.settingsView.hidden = mode !== "settings";
   els.progExtras.hidden = mode !== "programmer";
   els.memBar.hidden = !isCalc;
+  state.opsExpanded = false;
   closeDrawer();
   if (isCalc) {
-    els.keypad.className = "keypad" + (mode === "standard" ? " four" : " five");
+    els.keypad.className = "keypad four";
     renderKeypad(mode);
+    renderOpsPanel(mode);
     if (mode === "standard") displayStandard();
     else if (mode === "scientific") setDisplay(sci.text || "0", "Press = to evaluate");
     else updateProgrammerDisplay();
@@ -283,7 +355,7 @@ function closeDrawer() {
 }
 
 function key(label, action, cls = "", span = 1) {
-  return { label, action, cls, span };
+  return { label, rawLabel: label, action, cls, span };
 }
 
 function keypadFor(mode) {
@@ -301,62 +373,107 @@ function keypadFor(mode) {
     ];
   }
   if (mode === "scientific") {
+    // Digits stay in columns 1-3 on rows 3-5; operators occupy column 4.
     return [
-      key("2nd", "sci:inverse", "fn"), key("hyp", "sci:hyperbolic", "fn"),
-      key("DEG", "sci:angle", "fn"), key("(", "sci:insert:(", "fn"), key(")", "sci:insert:)", "fn"),
-      key("sin", "sci:func:sin", "fn"), key("cos", "sci:func:cos", "fn"),
-      key("tan", "sci:func:tan", "fn"), key("sec", "sci:func:sec", "fn"), key("csc", "sci:func:csc", "fn"),
-      key("sinh", "sci:func:sin", "fn"), key("cosh", "sci:func:cos", "fn"),
-      key("tanh", "sci:func:tan", "fn"), key("log", "sci:func:log", "fn"), key("ln", "sci:func:ln", "fn"),
-      key("x²", "sci:func:x2", "fn"), key("x³", "sci:func:cube", "fn"),
-      key("√x", "sci:func:sqrt", "fn"), key("³√x", "sci:func:cubeRoot", "fn"),
-      key("¹/x", "sci:func:invert", "fn"),
-      key("x^y", "sci:insert:^", "fn"), key("ʸ√x", "sci:insert:root", "fn"),
-      key("10^x", "sci:func:ten", "fn"), key("e^x", "sci:func:ln", "fn"), key("2^x", "sci:func:twoPowerX", "fn"),
-      key("π", "sci:insert:π", "fn"), key("e", "sci:insert:e", "fn"),
-      key("Ans", "sci:insert:Ans", "fn"), key("n!", "sci:insert:!", "fn"), key("mod", "sci:insert:mod", "fn"),
-      key("|x|", "sci:func:abs", "fn"), key("floor", "sci:func:floor", "fn"),
-      key("ceil", "sci:func:ceil", "fn"), key("Rand", "sci:func:rand", "fn"), key("DMS", "sci:func:DMS", "fn"),
-      key("cot", "sci:func:cot", "fn"), key("sech", "sci:func:sech", "fn"),
-      key("sec⁻¹", "sci:func:invSec", "fn"), key("csc⁻¹", "sci:func:invCsc", "fn"),
-      key("cot⁻¹", "sci:func:invCot", "fn"),
-      key("%", "sci:insert:%", "fn"), key("CE", "sci:ce", "fn"), key("C", "sci:clear", "fn"),
-      key("⌫", "sci:back", "fn"), key("±", "sci:negate", "fn"),
-      key("7", "digit:7"), key("8", "digit:8"), key("9", "digit:9"),
-      key("÷", "sci:insert:/", "op"),
-      key("4", "digit:4"), key("5", "digit:5"), key("6", "digit:6"),
-      key("×", "sci:insert:*", "op"),
-      key("1", "digit:1"), key("2", "digit:2"), key("3", "digit:3"),
-      key("−", "sci:insert:-", "op"),
-      key("0", "digit:0"), key(".", "sci:decimal"), key("=", "sci:equals", "equals"),
-      key("+", "sci:insert:+", "op"),
+      key("%", "sci:insert:%", "fn"), key("CE", "sci:ce", "fn"),
+      key("C", "sci:clear", "fn"), key("⌫", "sci:back", "fn"),
+      key("¹/x", "sci:func:invert", "fn"), key("x²", "sci:func:x2", "fn"),
+      key("√x", "sci:func:sqrt", "fn"), key("÷", "sci:insert:/", "op"),
+      key("7", "digit:7"), key("8", "digit:8"), key("9", "digit:9"), key("×", "sci:insert:*", "op"),
+      key("4", "digit:4"), key("5", "digit:5"), key("6", "digit:6"), key("−", "sci:insert:-", "op"),
+      key("1", "digit:1"), key("2", "digit:2"), key("3", "digit:3"), key("+", "sci:insert:+", "op"),
+      key("±", "sci:negate", "fn"), key("0", "digit:0"), key(".", "sci:decimal"),
+      key("=", "sci:equals", "equals"),
+      key("(", "sci:insert:(", "fn"), key(")", "sci:insert:)", "fn"),
+      key("Ans", "sci:insert:Ans", "fn"), key("π", "sci:insert:π", "fn"),
     ];
   }
-  // Programmer
+
+  // Programmer: same aligned digit block, bitwise basics in the top row.
   return [
     key("AND", "pg:binary:5", "fn"), key("OR", "pg:binary:6", "fn"),
-    key("NOT", "pg:unary:0", "fn"), key("NAND", "pg:binary:8", "fn"), key("NOR", "pg:binary:9", "fn"),
-    key("XOR", "pg:binary:7", "fn"), key("MOD", "pg:binary:4", "fn"),
-    key("Lsh", "pg:shift:0", "fn"), key("Rsh", "pg:shift:1", "fn"), key("Rol", "pg:shift:3", "fn"),
-    key("Ror", "pg:shift:4", "fn"), key("RolC", "pg:shiftc:0", "fn"),
-    key("RorC", "pg:shiftc:1", "fn"), key("BSWAP", "pg:unary:2", "fn"),
-    key("POP", "pg:unary:7", "fn"),
-    key("CZ", "pg:unary:10", "fn"), key("CO", "pg:unary:11", "fn"),
-    key("CLZ", "pg:unary:8", "fn"), key("CLO", "pg:unary:9", "fn"),
-    key("BW", "pg:unary:5", "fn"), key("BCEIL", "pg:unary:3", "fn"),
-    key("BFLOOR", "pg:unary:4", "fn"), key("SGL", "pg:unary:6", "fn"), key("NEG", "pg:unary:1", "fn"),
-    key("A", "pg:digit:A", "fn"), key("B", "pg:digit:B", "fn"),
-    key("C", "pg:digit:C", "fn"), key("D", "pg:digit:D", "fn"), key("E", "pg:digit:E", "fn"),
-    key("F", "pg:digit:F", "fn"), key("7", "pg:digit:7"), key("8", "pg:digit:8"),
-    key("9", "pg:digit:9"), key("÷", "pg:binary:3", "op"),
-    key("4", "pg:digit:4"), key("5", "pg:digit:5"), key("6", "pg:digit:6"),
-    key("×", "pg:binary:2", "op"), key("CE", "pg:ce", "fn"),
-    key("1", "pg:digit:1"), key("2", "pg:digit:2"), key("3", "pg:digit:3"),
-    key("−", "pg:binary:1", "op"), key("C", "pg:clear", "fn"),
-    key("0", "pg:digit:0"), key("±", "pg:negate", "fn"),
-    key("=", "pg:equals", "equals"), key("+", "pg:binary:0", "op"), key("⌫", "pg:back", "fn"),
+    key("XOR", "pg:binary:7", "fn"), key("NOT", "pg:unary:0", "fn"),
+    key("7", "pg:digit:7"), key("8", "pg:digit:8"), key("9", "pg:digit:9"), key("÷", "pg:binary:3", "op"),
+    key("4", "pg:digit:4"), key("5", "pg:digit:5"), key("6", "pg:digit:6"), key("×", "pg:binary:2", "op"),
+    key("1", "pg:digit:1"), key("2", "pg:digit:2"), key("3", "pg:digit:3"), key("−", "pg:binary:1", "op"),
+    key("0", "pg:digit:0"), key("±", "pg:negate", "fn"), key("CE", "pg:ce", "fn"), key("+", "pg:binary:0", "op"),
+    key("⌫", "pg:back", "fn"), key("(", "pg:noop", "fn"), key(")", "pg:noop", "fn"),
+    key("=", "pg:equals", "equals"),
   ];
 }
+
+// Collapsible operator panels keep the main keypad uncluttered.
+const EXTRA_OPS = {
+  scientific: [
+    key("2nd", "sci:inverse", "fn"), key("hyp", "sci:hyperbolic", "fn"), key("DEG", "sci:angle", "fn"),
+    key("sin", "sci:func:sin", "fn"), key("cos", "sci:func:cos", "fn"), key("tan", "sci:func:tan", "fn"),
+    key("sec", "sci:func:sec", "fn"), key("csc", "sci:func:csc", "fn"), key("cot", "sci:func:cot", "fn"),
+    key("sinh", "sci:func:sin", "fn"), key("cosh", "sci:func:cos", "fn"), key("tanh", "sci:func:tan", "fn"),
+    key("sech", "sci:func:sech", "fn"), key("sin⁻¹", "sci:func:invSec", "fn"),
+    key("cos⁻¹", "sci:func:invCsc", "fn"), key("tan⁻¹", "sci:func:invCot", "fn"),
+    key("log", "sci:func:log", "fn"), key("ln", "sci:func:ln", "fn"), key("log_y", "sci:func:logY", "fn"),
+    key("10^x", "sci:func:ten", "fn"), key("e^x", "sci:func:ln", "fn"), key("2^x", "sci:func:twoPowerX", "fn"),
+    key("x^y", "sci:insert:^", "fn"), key("ʸ√x", "sci:insert:root", "fn"),
+    key("x³", "sci:func:cube", "fn"), key("³√x", "sci:func:cubeRoot", "fn"), key("n!", "sci:insert:!", "fn"),
+    key("mod", "sci:insert:mod", "fn"), key("|x|", "sci:func:abs", "fn"),
+    key("floor", "sci:func:floor", "fn"), key("ceil", "sci:func:ceil", "fn"),
+    key("Rand", "sci:func:rand", "fn"), key("DMS", "sci:func:DMS", "fn"),
+  ],
+  programmer: [
+    key("NAND", "pg:binary:8", "fn"), key("NOR", "pg:binary:9", "fn"), key("MOD", "pg:binary:4", "fn"),
+    key("CLR", "pg:clear", "fn"),
+    key("Lsh", "pg:shift:0", "fn"), key("Rsh", "pg:shift:1", "fn"), key("SAR", "pg:shift:2", "fn"),
+    key("Rol", "pg:shift:3", "fn"), key("Ror", "pg:shift:4", "fn"),
+    key("RolC", "pg:shiftc:0", "fn"), key("RorC", "pg:shiftc:1", "fn"),
+    key("BSWAP", "pg:unary:2", "fn"), key("NEG", "pg:unary:1", "fn"),
+    key("POP", "pg:unary:7", "fn"), key("CZ", "pg:unary:10", "fn"), key("CO", "pg:unary:11", "fn"),
+    key("CLZ", "pg:unary:8", "fn"), key("CLO", "pg:unary:9", "fn"), key("BW", "pg:unary:5", "fn"),
+    key("BCEIL", "pg:unary:3", "fn"), key("BFLOOR", "pg:unary:4", "fn"), key("SGL", "pg:unary:6", "fn"),
+    key("A", "pg:digit:A", "fn"), key("B", "pg:digit:B", "fn"), key("C", "pg:digit:C", "fn"),
+    key("D", "pg:digit:D", "fn"), key("E", "pg:digit:E", "fn"), key("F", "pg:digit:F", "fn"),
+  ],
+};
+
+let opsActions = [];
+
+function renderOpsPanel(mode) {
+  opsActions = EXTRA_OPS[mode] || [];
+  const hasExtras = opsActions.length !== 0;
+  els.opsToggle.hidden = !hasExtras;
+  els.opsPanel.hidden = !hasExtras || !state.opsExpanded;
+  els.opsToggle.textContent = state.opsExpanded ? tr("hideFunctions") : tr("moreFunctions");
+  els.opsButtons.replaceChildren(...opsActions.map((item, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "key fn";
+    button.textContent = trKey(item.rawLabel || item.label);
+    button.dataset.index = String(index);
+    return button;
+  }));
+  updateOpsDigitAvailability();
+}
+
+function updateOpsDigitAvailability() {
+  for (const button of els.opsButtons.querySelectorAll("button.key")) {
+    const action = String(opsActions[Number(button.dataset.index)]?.action || "");
+    if (action.startsWith("pg:digit:") && "ABCDEF".includes(action.slice(9))) {
+      button.classList.toggle("dim", pg.radix !== 16);
+    }
+  }
+}
+
+els.opsToggle.addEventListener("click", () => {
+  state.opsExpanded = !state.opsExpanded;
+  els.opsPanel.hidden = !state.opsExpanded;
+  els.opsToggle.textContent = state.opsExpanded ? tr("hideFunctions") : tr("moreFunctions");
+});
+
+els.opsButtons.addEventListener("click", (event) => {
+  const button = event.target.closest("button.key");
+  if (!button || button.classList.contains("dim")) return;
+  const action = opsActions[Number(button.dataset.index)]?.action;
+  if (action) runAction(action);
+});
 
 function renderKeypad(mode) {
   keypadActions = keypadFor(mode);
@@ -365,7 +482,7 @@ function renderKeypad(mode) {
     button.type = "button";
     button.className = "key" + (item.cls ? " " + item.cls : "");
     if (item.span > 1) button.classList.add("wide");
-    button.textContent = item.label;
+    button.textContent = trKey(item.rawLabel || item.label);
     button.dataset.index = String(index);
     const action = String(item.action || "");
     if (action.startsWith("pg:digit:") && "ABCDEF".includes(action.slice(9))) {
@@ -566,6 +683,7 @@ function updateProgrammerDisplay(expression = pg.expression) {
   els.signedBtn.classList.toggle("active", pg.signed);
   renderBitPanel();
   renderKeypadIfNeeded();
+  updateOpsDigitAvailability();
 }
 
 function renderKeypadIfNeeded() {
@@ -1038,7 +1156,10 @@ for (const input of [els.msBits, els.msDiv, els.msShift]) {
 // Settings events, chrome, keyboard, service worker
 // ---------------------------------------------------------------------------
 
-els.menuBtn.addEventListener("click", openDrawer);
+els.menuBtn.addEventListener("click", () => {
+  if (els.drawer.classList.contains("open")) closeDrawer();
+  else openDrawer();
+});
 els.scrim.addEventListener("click", closeDrawer);
 for (const button of els.drawer.querySelectorAll(".nav-item")) {
   button.addEventListener("click", () => setMode(button.dataset.mode));
@@ -1091,6 +1212,11 @@ els.setTheme.addEventListener("change", () => {
   state.theme = els.setTheme.value;
   applyTheme();
   saveSettings();
+});
+els.setLang.addEventListener("change", () => {
+  state.language = els.setLang.value === "zh" ? "zh" : "en";
+  saveSettings();
+  refreshDisplays();
 });
 els.setPrecision.addEventListener("change", () => {
   math.settings.decimalPlaces = Number(els.setPrecision.value);

@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#101010">
 <meta name="description" content="Calculator PWA: standard, scientific, programmer, date and unit conversion with a C++26 wasm bit engine.">
-<link rel="manifest" href="manifest.webmanifest?v=20261127135616">
-<link rel="icon" href="icons/icon.svg?v=20261127135616" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261127135616">
+<link rel="manifest" href="manifest.webmanifest?v=20261127153038">
+<link rel="icon" href="icons/icon.svg?v=20261127153038" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20261127153038">
 <script>
   try {
     var s = JSON.parse(localStorage.getItem("calculator.settings.v1") || "{}");
@@ -36,16 +36,16 @@
 
   <div id="shell">
     <nav id="drawer" aria-label="Calculator modes">
-      <button class="nav-item active" data-mode="standard"><span>&#120;</span>Standard</button>
-      <button class="nav-item" data-mode="scientific"><span>&#8747;</span>Scientific</button>
-      <button class="nav-item" data-mode="programmer"><span>&#60;&#62;</span>Programmer</button>
-      <button class="nav-item" data-mode="date"><span>&#128197;</span>Date Calculation</button>
-      <button class="nav-item" data-mode="rational"><span>&#9651;</span>Rational Trig</button>
-      <button class="nav-item" data-mode="mulshift"><span>&#8811;</span>Mulshift</button>
+      <button class="nav-item active" data-mode="standard"><span>&#120;</span><span class="nav-text" data-i18n="navStandard">Standard</span></button>
+      <button class="nav-item" data-mode="scientific"><span>&#8747;</span><span class="nav-text" data-i18n="navScientific">Scientific</span></button>
+      <button class="nav-item" data-mode="programmer"><span>&#60;&#62;</span><span class="nav-text" data-i18n="navProgrammer">Programmer</span></button>
+      <button class="nav-item" data-mode="date"><span>&#128197;</span><span class="nav-text" data-i18n="navDate">Date Calculation</span></button>
+      <button class="nav-item" data-mode="rational"><span>&#9651;</span><span class="nav-text" data-i18n="navRational">Rational Trig</span></button>
+      <button class="nav-item" data-mode="mulshift"><span>&#8811;</span><span class="nav-text" data-i18n="navMulshift">Mulshift</span></button>
       <div class="drawer-divider"></div>
-      <button class="nav-item" data-mode="history"><span>&#128336;</span>History</button>
-      <button class="nav-item" data-mode="memory"><span>M</span>Memory</button>
-      <button class="nav-item" data-mode="settings"><span>&#9881;</span>Settings</button>
+      <button class="nav-item" data-mode="history"><span>&#128336;</span><span class="nav-text" data-i18n="navHistory">History</span></button>
+      <button class="nav-item" data-mode="memory"><span>M</span><span class="nav-text" data-i18n="navMemory">Memory</span></button>
+      <button class="nav-item" data-mode="settings"><span>&#9881;</span><span class="nav-text" data-i18n="navSettings">Settings</span></button>
     </nav>
     <div id="drawerScrim" hidden></div>
 
@@ -86,12 +86,17 @@
           <div id="bitPanel" class="bit-panel" aria-label="Bit flip panel"></div>
         </div>
 
+        <button id="opsToggle" class="ops-toggle" type="button" hidden>More functions ▾</button>
+        <div id="opsPanel" class="ops-panel" hidden>
+          <div id="opsButtons" class="ops-grid" role="group" aria-label="Additional operators"></div>
+        </div>
+
         <div id="keypad" class="keypad" role="group" aria-label="Calculator keys"></div>
       </section>
 
       <!-- Date calculation -->
       <section id="dateView" class="view" hidden>
-        <h2 class="view-title">Date Calculation</h2>
+        <h2 class="view-title" data-i18n="viewDate">Date Calculation</h2>
         <div class="segmented" id="dateMode" role="group">
           <button class="seg active" data-date-mode="difference">Difference between two dates</button>
           <button class="seg" data-date-mode="add">Add or subtract</button>
@@ -135,7 +140,7 @@
 
       <!-- Rational trigonometry -->
       <section id="rationalView" class="view" hidden>
-        <h2 class="view-title">Rational Trigonometry</h2>
+        <h2 class="view-title" data-i18n="viewRational">Rational Trigonometry</h2>
         <div class="segmented" id="ratMode" role="group">
           <button class="seg active" data-rat="vector">Vectors &amp; colors</button>
           <button class="seg" data-rat="triangle">Triangle</button>
@@ -182,7 +187,7 @@
 
       <!-- Mulshift constant generator -->
       <section id="mulshiftView" class="view" hidden>
-        <h2 class="view-title">Mulshift — divide without division</h2>
+        <h2 class="view-title" data-i18n="viewMulshift">Mulshift — divide without division</h2>
         <div class="triple">
           <label>x bits <input id="msBits" type="number" inputmode="numeric" value="16"></label>
           <label>Divisor d <input id="msDiv" type="text" inputmode="numeric" value="3"></label>
@@ -197,54 +202,60 @@
       <!-- History / Memory / Settings -->
       <section id="historyView" class="view" hidden>
         <div class="panel-head">
-          <h2 class="view-title">History</h2>
-          <button id="clearHistory" class="mini-btn">Clear</button>
+          <h2 class="view-title" data-i18n="navHistory">History</h2>
+          <button id="clearHistory" class="mini-btn" data-i18n="clear">Clear</button>
         </div>
         <div id="historyList" class="record-list"></div>
       </section>
 
       <section id="memoryView" class="view" hidden>
         <div class="panel-head">
-          <h2 class="view-title">Memory</h2>
-          <button id="clearMemory" class="mini-btn">Clear all</button>
+          <h2 class="view-title" data-i18n="navMemory">Memory</h2>
+          <button id="clearMemory" class="mini-btn" data-i18n="clearAll">Clear all</button>
         </div>
         <div id="memoryList" class="record-list"></div>
       </section>
 
       <section id="settingsView" class="view" hidden>
-        <h2 class="view-title">Settings</h2>
-        <label class="field">Theme
+        <h2 class="view-title" data-i18n="navSettings">Settings</h2>
+        <label class="field"><span data-i18n="themeLabel">Theme</span>
           <select id="setTheme">
-            <option value="system">System</option>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
+            <option value="system" data-i18n="themeSystem">System</option>
+            <option value="dark" data-i18n="themeDark">Dark</option>
+            <option value="light" data-i18n="themeLight">Light</option>
           </select>
         </label>
-        <label class="field">Decimal places
+        <label class="field"><span data-i18n="languageLabel">Language</span>
+          <select id="setLang">
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+          </select>
+        </label>
+        <label class="field"><span data-i18n="precisionLabel">Decimal places</span>
           <select id="setPrecision">
-            <option value="-1">Auto (shortest)</option>
+            <option value="-1" data-i18n="precisionAuto">Auto (shortest)</option>
             <option>0</option><option>1</option><option>2</option><option>3</option>
             <option>4</option><option>5</option><option>6</option><option>8</option>
             <option>10</option><option>12</option><option>15</option>
           </select>
         </label>
-        <label class="check"><input id="setGrouping" type="checkbox"> Digit grouping</label>
-        <label class="field">Group separator
-          <select id="setGroupSep"><option value=",">Comma (,)</option><option value=" ">Space</option><option value="'">Apostrophe (')</option></select>
+        <label class="check"><input id="setGrouping" type="checkbox"> <span data-i18n="groupingLabel">Digit grouping</span></label>
+        <label class="field"><span data-i18n="groupSepLabel">Group separator</span>
+          <select id="setGroupSep"><option value="," data-i18n="sepComma">Comma (,)</option><option value=" " data-i18n="sepSpace">Space</option><option value="'" data-i18n="sepApostrophe">Apostrophe (')</option></select>
         </label>
-        <label class="field">Decimal separator
-          <select id="setDecimalSep"><option value=".">Point (.)</option><option value=",">Comma (,)</option></select>
+        <label class="field"><span data-i18n="decimalSepLabel">Decimal separator</span>
+          <select id="setDecimalSep"><option value="." data-i18n="sepPoint">Point (.)</option><option value="," data-i18n="sepComma">Comma (,)</option></select>
         </label>
-        <label class="field">Angles
-          <select id="setAngle"><option value="deg">Degrees</option><option value="rad">Radians</option><option value="grad">Gradians</option></select>
+        <label class="field"><span data-i18n="angleLabel">Angles</span>
+          <select id="setAngle"><option value="deg" data-i18n="angleDeg">Degrees</option><option value="rad" data-i18n="angleRad">Radians</option><option value="grad" data-i18n="angleGrad">Gradians</option></select>
         </label>
-        <p class="hint">All calculations run locally. Currency rates are a bundled offline snapshot.</p>
+        <p class="hint" data-i18n="settingsHint">All calculations run locally. Currency rates are a bundled offline snapshot.</p>
       </section>
     </main>
   </div>
 
   <div id="status" class="status" role="status">Loading engine…</div>
 </div>
-<script type="module" src="app.js?v=20261127135616"></script>
+<script type="module" src="app.js?v=20261127153038"></script>
 </body>
 </html>
