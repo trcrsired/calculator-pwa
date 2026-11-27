@@ -54,7 +54,13 @@ const els = {
   waterView: $("waterView"), waterHours: $("waterHours"), waterLiters: $("waterLiters"),
   waterPower: $("waterPower"), waterPrice: $("waterPrice"), waterBottleMl: $("waterBottleMl"),
   waterBottlePrice: $("waterBottlePrice"), waterDaily: $("waterDaily"),
-  waterMachine: $("waterMachine"), waterResult: $("waterResult"), waterRows: $("waterRows"),
+  waterMachine: $("waterMachine"), waterCleanup: $("waterCleanup"),
+  waterLifetime: $("waterLifetime"), waterDaysMonth: $("waterDaysMonth"),
+  waterResult: $("waterResult"), waterRows: $("waterRows"),
+  roMachinePrice: $("roMachinePrice"), roMachineMonths: $("roMachineMonths"),
+  roMembranePrice: $("roMembranePrice"), roMembraneMonths: $("roMembraneMonths"),
+  roWasteRatio: $("roWasteRatio"), roTapPrice: $("roTapPrice"),
+  roElectricity: $("roElectricity"), roRows: $("roRows"), roResult: $("roResult"),
   dcaView: $("dcaView"), dcaTotal: $("dcaTotal"), dcaMonths: $("dcaMonths"),
   dcaFreq: $("dcaFreq"), dcaReturn: $("dcaReturn"), dcaTaxRate: $("dcaTaxRate"),
   dcaLumpRows: $("dcaLumpRows"), dcaDcaRows: $("dcaDcaRows"), dcaResult: $("dcaResult"),
@@ -105,7 +111,23 @@ const I18N = {
     waterHours: "Hours per cycle", waterLiters: "Litres per cycle", waterPower: "Power (W)",
     waterPrice: "Electricity ($/kWh)", waterBottleMl: "Bottle volume (mL)",
     waterBottlePrice: "Bottle price ($)", waterDaily: "Daily use (L)",
-    waterMachine: "Machine price ($)", waterDefaults: "Defaults: 4 L in 4 h at 700 W, $0.20/kWh, vs $2 per 500 mL.",
+    waterMachine: "Machine price ($)", waterCleanup: "Citric acid ($)",
+    waterLifetime: "Machine / acid lifetime (months)", waterDaysMonth: "Days per month",
+    waterDefaults: "Defaults: 4 L in 4 h at 700 W, $0.20/kWh, $60 machine, $20 citric acid over 24 months, vs $2 per 500 mL.",
+    waterAllInNote: "Machine ($60) and citric acid ($20, usable at least 2 years) are both spread over 24 months and charged once per month. All 700 W of input ends up as heat in the room.",
+    waterRoNote: "Why not RO? Reverse-osmosis machines are expensive to buy and maintain, are often built with planned obsolescence, and their membranes and cores break easily — a $300 RO unit would have to filter an absurd amount of water before it paid for itself. A distilled-water machine instead gives you useful heat as a byproduct: in winter that heat can warm the room, so the real electricity cost is much lower when the machine is used properly.",
+    waterPortabilityNote: "An RO unit often has to be plumbed into the building's own water system, which is frequently impossible when you rent or move — you cannot take it with you. A distilled-water machine is portable and can be easily sold second-hand when you no longer need it.",
+    roTitle: "Supposed RO machine comparison",
+    roNote: "RO: expensive machine, short-lived core, and several litres of tap water wasted per litre of product. Charged once per month like the distiller.",
+    roMachinePrice: "RO machine price ($)", roMachineMonths: "RO machine lifetime (months)",
+    roMembranePrice: "RO membrane / core ($)", roMembraneMonths: "Membrane lifetime (months)",
+    roWasteRatio: "Waste : product ratio", roTapPrice: "Tap water ($/1000 L)",
+    roElectricity: "RO electricity / month ($)",
+    roMachineMonth: "RO machine / month", roMembraneMonth: "RO membrane / month",
+    roTapMonth: "Tap water / month", roWasteMonth: "Waste water / month",
+    roTotalMonth: "RO total / month", roPerLiter: "RO cost / L", roPerBottle: "RO cost / bottle",
+    roVsDistilled: "RO minus distilled / L", roVsBottled: "RO minus bottled / L",
+    roCheaper: "RO is cheaper than distilling", roNotCheaper: "Distilling is cheaper than RO",
     waterNote: "Bottled water is a scam: it is very, very expensive no matter which country you live in — especially in Western markets such as the United States. Plastic bottles leach microplastics and chemicals into the water you drink, damaging your health, and they create enormous plastic waste and pollution. Distilling your own water at home costs a fraction as much and avoids the plastic entirely.",
     viewDca: "Dollar-cost averaging vs one-time investment",
     dcaTotal: "Amount to invest ($)", dcaMonths: "Period (months)", dcaFreq: "DCA frequency",
@@ -118,13 +140,16 @@ const I18N = {
     dcaContribution: "Per purchase", dcaCompare: "After-tax difference",
     dcaLumpAhead: "One-time investment wins", dcaDcaAhead: "DCA wins", dcaEqual: "Tie",
     waterEnergyCycle: "Energy per cycle", waterEnergyLiter: "Energy per litre",
-    waterMinutesLiter: "Time per litre", waterCostCycle: "Cost per cycle",
-    waterCostLiter: "Distilled cost / L", waterCostBottle: "Distilled cost / bottle",
+    waterMinutesLiter: "Time per litre", waterCostCycle: "Electricity per cycle",
+    waterCostLiter: "Distilled cost / L (all-in)", waterCostBottle: "Distilled cost / bottle (all-in)",
+    waterElectricityMonth: "Electricity / month", waterMachineMonth: "Machine / month",
+    waterCleanupMonth: "Citric acid / month", waterMonthlyTotal: "Total / month",
+    waterLitersMonth: "Litres / month", waterHeatMonth: "Waste heat / month",
     waterBottledLiter: "Bottled cost / L", waterBottledBottle: "Bottled cost / bottle",
     waterSavingLiter: "Saving / L", waterSavingBottle: "Saving / bottle",
-    waterDailySaving: "Saving / day", waterMonthlySaving: "Saving / 30 days",
+    waterDailySaving: "Saving / day", waterMonthlySaving: "Saving / month",
     waterYearlySaving: "Saving / year", waterRatio: "Bottled is x times dearer",
-    waterBreakEven: "Break-even (litres / days)", waterCheaper: "Distilling is cheaper",
+    waterBreakEven: "Payback (litres / days)", waterCheaper: "Distilling is cheaper",
     waterNotCheaper: "Bottled water is cheaper", waterUsage: "Daily run time / cycles",
     themeLabel: "Theme", themeSystem: "System", themeDark: "Dark", themeLight: "Light",
     languageLabel: "Language", precisionLabel: "Decimal places", precisionAuto: "Auto (shortest)",
@@ -165,7 +190,23 @@ const I18N = {
     waterHours: "每周期小时数", waterLiters: "每周期升数", waterPower: "功率 (瓦)",
     waterPrice: "电价 (美元/千瓦时)", waterBottleMl: "瓶装容量 (毫升)",
     waterBottlePrice: "瓶装价格 (美元)", waterDaily: "每日用水 (升)",
-    waterMachine: "机器价格 (美元)", waterDefaults: "默认值：700 瓦运行 4 小时产 4 升，电价 0.2 美元/千瓦时，对比 500 毫升 2 美元的瓶装水。",
+    waterMachine: "机器价格 (美元)", waterCleanup: "柠檬酸费用 (美元)",
+    waterLifetime: "机器 / 柠檬酸使用期（月）", waterDaysMonth: "每月天数",
+    waterDefaults: "默认值：700 瓦运行 4 小时产 4 升，电价 0.2 美元/千瓦时，机器 60 美元、柠檬酸 20 美元按 24 个月分摊，对比 500 毫升 2 美元的瓶装水。",
+    waterAllInNote: "机器（60 美元）和柠檬酸（20 美元，至少可用两年）都按 24 个月分摊，每月计入一次。700 瓦的输入最终全部变成房间里的热量。",
+    waterRoNote: "为什么不用 RO 反渗透？反渗透机器购机和维护都贵，还常常被设计成计划性报废，滤芯和核心部件很容易坏——一台 300 美元的 RO 机要过滤多到荒唐的水量才能回本。而蒸馏水机还会产生有用的副产品——热量：冬天这些热量可以给房间供暖，用得得当的话实际电费会低得多。",
+    waterPortabilityNote: "RO 机器通常要接入住房本身的自来水系统，租房或经常搬家时往往根本装不了，也带不走。蒸馏水机则是便携的，不用时很容易二手卖掉。",
+    roTitle: "假想 RO 机器对比",
+    roNote: "RO：机器昂贵、滤芯寿命短，每产 1 升纯水要浪费数升自来水。与蒸馏机一样按月计一次成本。",
+    roMachinePrice: "RO 机器价格 (美元)", roMachineMonths: "RO 机器寿命（月）",
+    roMembranePrice: "RO 滤芯 / 核心 (美元)", roMembraneMonths: "滤芯寿命（月）",
+    roWasteRatio: "废水 : 纯水 比例", roTapPrice: "自来水 (美元/1000 升)",
+    roElectricity: "RO 每月电费 (美元)",
+    roMachineMonth: "RO 机器 / 月", roMembraneMonth: "RO 滤芯 / 月",
+    roTapMonth: "自来水 / 月", roWasteMonth: "废水 / 月",
+    roTotalMonth: "RO 总计 / 月", roPerLiter: "RO 成本 / 升", roPerBottle: "RO 成本 / 瓶",
+    roVsDistilled: "RO 减蒸馏 / 升", roVsBottled: "RO 减瓶装 / 升",
+    roCheaper: "RO 比蒸馏更便宜", roNotCheaper: "蒸馏比 RO 更便宜",
     waterNote: "瓶装水是一场骗局：无论你住在哪个国家，它都非常非常昂贵——在以美国为代表的西方市场尤其离谱。塑料瓶会把微塑料和化学物质释放到饮用水里，损害健康，同时制造巨量塑料垃圾和污染。在家自己蒸馏水的成本只是零头，而且完全避开塑料。",
     viewDca: "定投（DCA）与一次性投资对比",
     dcaTotal: "投资总额（美元）", dcaMonths: "投资期限（月）", dcaFreq: "定投频率",
@@ -178,11 +219,14 @@ const I18N = {
     dcaContribution: "每次投入", dcaCompare: "税后差额",
     dcaLumpAhead: "一次性投资更划算", dcaDcaAhead: "定投更划算", dcaEqual: "两者持平",
     waterEnergyCycle: "每周期耗电", waterEnergyLiter: "每升耗电",
-    waterMinutesLiter: "每升耗时", waterCostCycle: "每周期成本",
-    waterCostLiter: "蒸馏水成本 / 升", waterCostBottle: "蒸馏水成本 / 瓶",
+    waterMinutesLiter: "每升耗时", waterCostCycle: "每周期电费",
+    waterCostLiter: "蒸馏水成本 / 升（全成本）", waterCostBottle: "蒸馏水成本 / 瓶（全成本）",
+    waterElectricityMonth: "每月电费", waterMachineMonth: "每月机器分摊",
+    waterCleanupMonth: "每月柠檬酸分摊", waterMonthlyTotal: "每月总成本",
+    waterLitersMonth: "每月产水", waterHeatMonth: "每月废热",
     waterBottledLiter: "瓶装水成本 / 升", waterBottledBottle: "瓶装水成本 / 瓶",
     waterSavingLiter: "每升节省", waterSavingBottle: "每瓶节省",
-    waterDailySaving: "每日节省", waterMonthlySaving: "每 30 天节省",
+    waterDailySaving: "每日节省", waterMonthlySaving: "每月节省",
     waterYearlySaving: "每年节省", waterRatio: "瓶装水贵出的倍数",
     waterBreakEven: "回本（升 / 天）", waterCheaper: "蒸馏更便宜",
     waterNotCheaper: "瓶装水更便宜", waterUsage: "每日运行时间 / 周期",
@@ -501,7 +545,7 @@ function setMode(mode) {
   if (mode === "rational") updateRational();
   if (mode === "mulshift") updateMulshift();
   if (mode === "bmi") updateBmi();
-  if (mode === "water") updateWater();
+  if (mode === "water") refreshWater();
   if (mode === "dca") updateDca();
 }
 
@@ -1471,18 +1515,25 @@ const money = (value) => {
   }).format(value);
 };
 
+function waterInputs() {
+  return {
+    hoursPerCycle: parseFormNumber(els.waterHours),
+    litersPerCycle: parseFormNumber(els.waterLiters),
+    powerW: parseFormNumber(els.waterPower),
+    pricePerKwh: parseFormNumber(els.waterPrice),
+    bottleMl: parseFormNumber(els.waterBottleMl),
+    bottlePrice: parseFormNumber(els.waterBottlePrice),
+    dailyLiters: parseFormNumber(els.waterDaily),
+    machinePrice: parseFormNumber(els.waterMachine),
+    cleanupPrice: parseFormNumber(els.waterCleanup),
+    cleanupMonths: parseFormNumber(els.waterLifetime),
+    daysPerMonth: parseFormNumber(els.waterDaysMonth),
+  };
+}
+
 function updateWater() {
   try {
-    const r = distilled.analyze({
-      hoursPerCycle: parseFormNumber(els.waterHours),
-      litersPerCycle: parseFormNumber(els.waterLiters),
-      powerW: parseFormNumber(els.waterPower),
-      pricePerKwh: parseFormNumber(els.waterPrice),
-      bottleMl: parseFormNumber(els.waterBottleMl),
-      bottlePrice: parseFormNumber(els.waterBottlePrice),
-      dailyLiters: parseFormNumber(els.waterDaily),
-      machinePrice: parseFormNumber(els.waterMachine),
-    });
+    const r = distilled.analyze(waterInputs());
     els.waterResult.textContent =
       `${tr("waterCostLiter")}: ${money(r.costPerLiter)}\n` +
       `${tr("waterCostBottle")}: ${money(r.costPerBottle)}\n` +
@@ -1493,6 +1544,11 @@ function updateWater() {
       [tr("waterEnergyLiter"), `${fmt(r.kwhPerLiter)} kWh`],
       [tr("waterMinutesLiter"), `${fmt(r.minutesPerLiter)} min`],
       [tr("waterCostCycle"), money(r.costPerCycle)],
+      [tr("waterElectricityMonth"), money(r.electricityPerMonth)],
+      [tr("waterMachineMonth"), money(r.machinePerMonth)],
+      [tr("waterCleanupMonth"), money(r.cleanupPerMonth)],
+      [tr("waterMonthlyTotal"), money(r.monthlyTotal)],
+      [tr("waterLitersMonth"), `${fmt(r.litersPerMonth)} L`],
       [tr("waterCostLiter"), money(r.costPerLiter)],
       [tr("waterCostBottle"), `${money(r.costPerBottle)} / ${fmt(r.bottleMl)} mL`],
       [tr("waterBottledLiter"), money(r.bottledPerLiter)],
@@ -1503,8 +1559,9 @@ function updateWater() {
       [tr("waterMonthlySaving"), money(r.monthlySaving)],
       [tr("waterYearlySaving"), money(r.yearlySaving)],
       [tr("waterRatio"), `${fmt(r.ratio)}×`],
-      [tr("waterBreakEven"), r.breakEvenLiters === null
-        ? "—" : `${fmt(r.breakEvenLiters)} L / ${fmt(r.breakEvenDays)} d`],
+      [tr("waterHeatMonth"), `${fmt(r.heatPerMonth)} kWh`],
+      [tr("waterBreakEven"), r.paybackLiters === null
+        ? "—" : `${fmt(r.paybackLiters)} L / ${fmt(r.paybackMonths)} mo`],
       [tr("waterUsage"), `${fmt(r.dailyHours)} h / ${fmt(r.cyclesPerDay)}`],
     ];
     els.waterRows.replaceChildren(...rows.map(([label, value]) => {
@@ -1523,9 +1580,63 @@ function updateWater() {
   }
 }
 
+function updateRo() {
+  try {
+    const r = distilled.analyzeRO({
+      ...waterInputs(),
+      roMachinePrice: parseFormNumber(els.roMachinePrice),
+      roMachineMonths: parseFormNumber(els.roMachineMonths),
+      roMembranePrice: parseFormNumber(els.roMembranePrice),
+      roMembraneMonths: parseFormNumber(els.roMembraneMonths),
+      roWasteRatio: parseFormNumber(els.roWasteRatio),
+      roTapPricePer1000L: parseFormNumber(els.roTapPrice),
+      roElectricityPerMonth: parseFormNumber(els.roElectricity),
+    });
+    els.roResult.textContent =
+      `${tr("roPerLiter")}: ${money(r.perLiter)}\n` +
+      `${tr("roVsDistilled")}: ${money(r.vsDistilledPerLiter)}\n` +
+      `${tr(r.cheaperThanDistilled ? "roCheaper" : "roNotCheaper")}`;
+    const rows = [
+      [tr("roMachineMonth"), money(r.machinePerMonth)],
+      [tr("roMembraneMonth"), money(r.membranePerMonth)],
+      [tr("roTapMonth"), money(r.tapPerMonth)],
+      [tr("roWasteMonth"), `${fmt(r.wasteLitersPerMonth)} L`],
+      [tr("roElectricity"), money(r.electricityPerMonth)],
+      [tr("roTotalMonth"), money(r.totalPerMonth)],
+      [tr("roPerLiter"), money(r.perLiter)],
+      [tr("roPerBottle"), `${money(r.perBottle)} / ${fmt(r.bottleMl)} mL`],
+      [tr("roVsDistilled"), money(r.vsDistilledPerLiter)],
+      [tr("roVsBottled"), money(r.vsBottledPerLiter)],
+    ];
+    els.roRows.replaceChildren(...rows.map(([label, value]) => {
+      const row = document.createElement("div");
+      row.className = "conv-row";
+      const name = document.createElement("span");
+      name.textContent = label;
+      const amount = document.createElement("span");
+      amount.textContent = value;
+      row.append(name, amount);
+      return row;
+    }));
+  } catch (error) {
+    els.roResult.textContent = error.message || "Invalid input";
+    els.roRows.replaceChildren();
+  }
+}
+
+function refreshWater() {
+  updateWater();
+  updateRo();
+}
+
 for (const input of [els.waterHours, els.waterLiters, els.waterPower, els.waterPrice,
-  els.waterBottleMl, els.waterBottlePrice, els.waterDaily, els.waterMachine]) {
-  input.addEventListener("input", updateWater);
+  els.waterBottleMl, els.waterBottlePrice, els.waterDaily, els.waterMachine,
+  els.waterCleanup, els.waterLifetime, els.waterDaysMonth]) {
+  input.addEventListener("input", refreshWater);
+}
+for (const input of [els.roMachinePrice, els.roMachineMonths, els.roMembranePrice,
+  els.roMembraneMonths, els.roWasteRatio, els.roTapPrice, els.roElectricity]) {
+  input.addEventListener("input", updateRo);
 }
 
 // ---------------------------------------------------------------------------
@@ -1717,7 +1828,7 @@ function refreshDisplays() {
   if (state.mode === "converter") updateConverter();
   if (state.mode === "bigint") displayBigint();
   if (state.mode === "bmi") updateBmi();
-  if (state.mode === "water") updateWater();
+  if (state.mode === "water") refreshWater();
   if (state.mode === "dca") updateDca();
 }
 

@@ -332,25 +332,54 @@ check("BMI metric and imperial", () => {
   assert.throws(() => bmi.bmi(0, 1.75), /positive/);
 });
 
-check("distilled water cost comparison", () => {
+check("distilled water cost comparison with monthly overhead", () => {
   const r = distilled.analyze();
-  // 700 W * 4 h = 2.8 kWh -> $0.56 for 4 L -> $0.14/L -> $0.07/500 mL.
+  // 700 W * 4 h = 2.8 kWh -> $0.56 per 4 L -> $0.14/L electricity only.
   assert.equal(r.kwhPerCycle, 2.8);
   assert.ok(Math.abs(r.costPerCycle - 0.56) < 1e-12);
-  assert.ok(Math.abs(r.costPerLiter - 0.14) < 1e-12);
-  assert.ok(Math.abs(r.costPerBottle - 0.07) < 1e-12);
+  assert.ok(Math.abs(r.electricityPerLiter - 0.14) < 1e-12);
+  assert.ok(Math.abs(r.electricityPerBottle - 0.07) < 1e-12);
+  // 2 L/day * 30 days = 60 L/month, 15 cycles, 42 kWh, $8.40 electricity.
+  assert.equal(r.litersPerMonth, 60);
+  assert.equal(r.cyclesPerMonth, 15);
+  assert.equal(r.kwhPerMonth, 42);
+  assert.equal(r.heatPerMonth, 42);
+  assert.ok(Math.abs(r.electricityPerMonth - 8.4) < 1e-12);
+  // $60/24 = $2.50 machine + $20/24 = $0.8333 citric acid per month.
+  assert.ok(Math.abs(r.machinePerMonth - 2.5) < 1e-12);
+  assert.ok(Math.abs(r.cleanupPerMonth - 20 / 24) < 1e-12);
+  assert.ok(Math.abs(r.monthlyTotal - (8.4 + 2.5 + 20 / 24)) < 1e-12);
+  assert.ok(Math.abs(r.costPerLiter - r.monthlyTotal / 60) < 1e-12);
+  assert.ok(Math.abs(r.costPerBottle - r.costPerLiter / 2) < 1e-12);
   assert.equal(r.bottledPerBottle, 2);
   assert.equal(r.bottledPerLiter, 4);
-  assert.ok(Math.abs(r.savingPerLiter - 3.86) < 1e-12);
-  assert.ok(Math.abs(r.savingPerBottle - 1.93) < 1e-12);
-  assert.equal(r.dailySaving, 7.72);
-  assert.equal(r.monthlySaving, 231.6);
+  assert.ok(r.savingPerLiter > 3.8 && r.savingPerLiter < 3.9);
+  assert.ok(Math.abs(r.monthlySaving - (240 - r.monthlyTotal)) < 1e-12);
   assert.equal(r.cheaper, true);
-  assert.ok(Math.abs(r.ratio - 4 / 0.14) < 1e-9);
-  const paid = distilled.analyze({ machinePrice: 38.6 });
-  assert.equal(paid.breakEvenLiters, 10);
-  assert.equal(paid.breakEvenDays, 5);
+  assert.ok(Math.abs(r.ratio - 4 / r.costPerLiter) < 1e-9);
+  assert.equal(r.upfront, 80);
+  assert.ok(Math.abs(r.paybackLiters - 80 / r.savingPerLiter) < 1e-12);
+
+  const electricityOnly = distilled.analyze({ machinePrice: 0, cleanupPrice: 0 });
+  assert.ok(Math.abs(electricityOnly.costPerLiter - 0.14) < 1e-12);
+  assert.ok(Math.abs(electricityOnly.savingPerBottle - 1.93) < 1e-12);
   assert.throws(() => distilled.analyze({ hoursPerCycle: 0 }), /positive/);
+});
+
+check("supposed RO machine comparison", () => {
+  const ro = distilled.analyzeRO();
+  // $300/24 = $12.50 machine, $100/12 = $8.33 membrane, 180 L tap = $0.18.
+  assert.ok(Math.abs(ro.machinePerMonth - 300 / 24) < 1e-12);
+  assert.ok(Math.abs(ro.membranePerMonth - 100 / 12) < 1e-12);
+  assert.equal(ro.wasteLitersPerMonth, 180);
+  assert.ok(Math.abs(ro.tapPerMonth - 0.18) < 1e-12);
+  assert.ok(Math.abs(ro.totalPerMonth - (300 / 24 + 100 / 12 + 0.18)) < 1e-12);
+  assert.ok(Math.abs(ro.perLiter - ro.totalPerMonth / 60) < 1e-12);
+  assert.ok(Math.abs(ro.perBottle - ro.perLiter / 2) < 1e-12);
+  assert.ok(Math.abs(ro.vsDistilledPerLiter - (ro.perLiter - distilled.analyze().costPerLiter)) < 1e-12);
+  assert.equal(ro.cheaperThanDistilled, false);
+  assert.ok(ro.vsBottledPerLiter < 0);
+  assert.throws(() => distilled.analyzeRO({ roMachineMonths: 0 }), /positive/);
 });
 
 for (const line of checks) console.log(line);

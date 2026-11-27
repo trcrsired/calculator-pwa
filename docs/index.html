@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#101010">
 <meta name="description" content="Calculator PWA: standard, scientific, programmer, date and unit conversion with a C++26 wasm bit engine.">
-<link rel="manifest" href="manifest.webmanifest?v=20261127164134">
-<link rel="icon" href="icons/icon.svg?v=20261127164134" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261127164134">
+<link rel="manifest" href="manifest.webmanifest?v=20261127165203">
+<link rel="icon" href="icons/icon.svg?v=20261127165203" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20261127165203">
 <script>
   try {
     var s = JSON.parse(localStorage.getItem("calculator.settings.v1") || "{}");
@@ -271,12 +271,48 @@
           <label><span data-i18n="waterDaily">Daily use (L)</span>
             <input id="waterDaily" type="text" inputmode="decimal" value="2" autocomplete="off" spellcheck="false"></label>
           <label><span data-i18n="waterMachine">Machine price ($)</span>
-            <input id="waterMachine" type="text" inputmode="decimal" value="0" autocomplete="off" spellcheck="false"></label>
+            <input id="waterMachine" type="text" inputmode="decimal" value="60" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="waterCleanup">Citric acid ($)</span>
+            <input id="waterCleanup" type="text" inputmode="decimal" value="20" autocomplete="off" spellcheck="false"></label>
         </div>
-        <p class="hint" data-i18n="waterDefaults">Defaults: 4 L in 4 h at 700 W, $0.20/kWh, vs $2 per 500 mL.</p>
+        <div class="triple">
+          <label><span data-i18n="waterLifetime">Machine / acid lifetime (months)</span>
+            <input id="waterLifetime" type="text" inputmode="decimal" value="24" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="waterDaysMonth">Days per month</span>
+            <input id="waterDaysMonth" type="text" inputmode="decimal" value="30" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="hint" data-i18n="waterDefaults">Defaults: 4 L in 4 h at 700 W, $0.20/kWh, $60 machine, $20 citric acid over 24 months, vs $2 per 500 mL.</p>
+        <p class="hint" data-i18n="waterAllInNote">Machine ($60) and citric acid ($20, usable at least 2 years) are both spread over 24 months and charged once per month. All 700 W of input ends up as heat in the room.</p>
+        <p class="hint" data-i18n="waterPortabilityNote">An RO unit often has to be plumbed into the building's own water system, which is frequently impossible when you rent or move — you cannot take it with you. A distilled-water machine is portable and can be easily sold second-hand when you no longer need it.</p>
+        <p class="hint" data-i18n="waterRoNote">Why not RO? Reverse-osmosis machines are expensive to buy and maintain, are often built with planned obsolescence, and their membranes and cores break easily — a $300 RO unit would have to filter an absurd amount of water before it paid for itself. A distilled-water machine instead gives you useful heat as a byproduct: in winter that heat can warm the room, so the real electricity cost is much lower when the machine is used properly.</p>
         <p class="hint water-note" data-i18n="waterNote">Bottled water is a scam: it is very, very expensive no matter which country you live in — especially in Western markets such as the United States. Plastic bottles leach microplastics and chemicals into the water you drink, damaging your health, and they create enormous plastic waste and pollution. Distilling your own water at home costs a fraction as much and avoids the plastic entirely.</p>
         <div id="waterResult" class="date-result">—</div>
         <div id="waterRows" class="conv-all"></div>
+
+        <div class="section-label" data-i18n="roTitle">Supposed RO machine comparison</div>
+        <div class="triple">
+          <label><span data-i18n="roMachinePrice">RO machine price ($)</span>
+            <input id="roMachinePrice" type="text" inputmode="decimal" value="300" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="roMachineMonths">RO machine lifetime (months)</span>
+            <input id="roMachineMonths" type="text" inputmode="decimal" value="24" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="roMembranePrice">RO membrane / core ($)</span>
+            <input id="roMembranePrice" type="text" inputmode="decimal" value="100" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="triple">
+          <label><span data-i18n="roMembraneMonths">Membrane lifetime (months)</span>
+            <input id="roMembraneMonths" type="text" inputmode="decimal" value="12" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="roWasteRatio">Waste : product ratio</span>
+            <input id="roWasteRatio" type="text" inputmode="decimal" value="3" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="roTapPrice">Tap water ($/1000 L)</span>
+            <input id="roTapPrice" type="text" inputmode="decimal" value="1" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="triple">
+          <label><span data-i18n="roElectricity">RO electricity / month ($)</span>
+            <input id="roElectricity" type="text" inputmode="decimal" value="0" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="hint" data-i18n="roNote">RO: expensive machine, short-lived core, and several litres of tap water wasted per litre of product. Charged once per month like the distiller.</p>
+        <div id="roRows" class="conv-all"></div>
+        <div id="roResult" class="date-result">—</div>
       </section>
 
       <!-- DCA vs one-time investment, with capital-gains tax -->
@@ -373,6 +409,6 @@
 
   <div id="status" class="status" role="status">Loading engine…</div>
 </div>
-<script type="module" src="app.js?v=20261127164134"></script>
+<script type="module" src="app.js?v=20261127165203"></script>
 </body>
 </html>
