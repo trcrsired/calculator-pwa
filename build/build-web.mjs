@@ -50,12 +50,17 @@ for (const file of await walk(source)) {
       (_match, before, name, after) => `${before}${name}?v=${stamp}${after}`,
     );
     await fs.promises.writeFile(target, stamped);
-  } else if (rel === "app.js") {
-    const text = await fs.promises.readFile(file, "utf8");
-    await fs.promises.writeFile(
-      target,
-      text.replace('engine.init("calculator.wasm")', `engine.init("calculator.wasm?v=${stamp}")`),
-    );
+  } else if (rel.endsWith(".js")) {
+    let text = await fs.promises.readFile(file, "utf8");
+    // ES module imports inside app.js must be stamped too; otherwise the
+    // browser/service worker keeps serving an older cached math.js/wasm.js.
+    text = text
+      .replace(/(from\s+"\.\/)([^"?]+\.js)(")/g, (_m, before, name, after) => `${before}${name}?v=${stamp}${after}`)
+      .replace(/(import\s+"\.\/)([^"?]+\.js)(")/g, (_m, before, name, after) => `${before}${name}?v=${stamp}${after}`);
+    if (rel === "app.js") {
+      text = text.replace('engine.init("calculator.wasm")', `engine.init("calculator.wasm?v=${stamp}")`);
+    }
+    await fs.promises.writeFile(target, text);
   } else if (rel === "sw.js") {
     let text = await fs.promises.readFile(file, "utf8");
     text = text.replace(/const VERSION = "[^"]*";/, `const VERSION = "${stamp}";`);

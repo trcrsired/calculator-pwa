@@ -5,12 +5,12 @@
 // register conversion.  All UI state lives here; the engine never touches
 // the DOM or browser storage.
 
-import { Engine } from "./wasm.js";
-import { MathEngine, StandardCalculator, MathError } from "./math.js";
-import * as units from "./units.js";
-import * as datecalc from "./datecalc.js";
-import * as rational from "./rational.js";
-import * as mulshift from "./mulshift.js";
+import { Engine } from "./wasm.js?v=20261127134638";
+import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127134638";
+import * as units from "./units.js?v=20261127134638";
+import * as datecalc from "./datecalc.js?v=20261127134638";
+import * as rational from "./rational.js?v=20261127134638";
+import * as mulshift from "./mulshift.js?v=20261127134638";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -1205,7 +1205,7 @@ async function boot() {
   populateConverter();
   setMode("standard");
   try {
-    const version = await engine.init("calculator.wasm?v=20261127134423");
+    const version = await engine.init("calculator.wasm?v=20261127134638");
     els.status.textContent = `wasm v${version} · C++26 bit engine · fast_io floating point · offline ready`;
     if (installPrompt) els.status.textContent += " · installable";
     refreshDisplays();
