@@ -361,7 +361,8 @@ function renderKeypad(mode) {
     if (item.span > 1) button.classList.add("wide");
     button.textContent = item.label;
     button.dataset.index = String(index);
-    if (item.action.startsWith("pg:digit:") && "ABCDEF".includes(item.action.slice(9))) {
+    const action = String(item.action || "");
+    if (action.startsWith("pg:digit:") && "ABCDEF".includes(action.slice(9))) {
       if (pg.radix !== 16) button.classList.add("dim");
     }
     return button;

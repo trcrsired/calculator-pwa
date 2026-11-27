@@ -1,21 +1,21 @@
 // Calculator PWA service worker: the shell and wasm engine are cached so the
 // whole calculator opens offline.  No network APIs are used at runtime.
-const VERSION = "20261127133937";
+const VERSION = "20261127134423";
 const CACHE = `calculator-cache-v${VERSION}`;
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=20261127133937",
-  "./app.js?v=20261127133937",
-  "./wasm.js?v=20261127133937",
-  "./math.js?v=20261127133937",
-  "./units.js?v=20261127133937",
-  "./datecalc.js?v=20261127133937",
-  "./rational.js?v=20261127133937",
-  "./mulshift.js?v=20261127133937",
-  "./calculator.wasm?v=20261127133937",
-  "./manifest.webmanifest?v=20261127133937",
-  "./icons/icon.svg?v=20261127133937",
+  "./style.css?v=20261127134423",
+  "./app.js?v=20261127134423",
+  "./wasm.js?v=20261127134423",
+  "./math.js?v=20261127134423",
+  "./units.js?v=20261127134423",
+  "./datecalc.js?v=20261127134423",
+  "./rational.js?v=20261127134423",
+  "./mulshift.js?v=20261127134423",
+  "./calculator.wasm?v=20261127134423",
+  "./manifest.webmanifest?v=20261127134423",
+  "./icons/icon.svg?v=20261127134423",
 ];
 
 self.addEventListener("install", (event) => {

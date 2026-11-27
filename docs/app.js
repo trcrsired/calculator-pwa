@@ -361,7 +361,8 @@ function renderKeypad(mode) {
     if (item.span > 1) button.classList.add("wide");
     button.textContent = item.label;
     button.dataset.index = String(index);
-    if (item.action.startsWith("pg:digit:") && "ABCDEF".includes(item.action.slice(9))) {
+    const action = String(item.action || "");
+    if (action.startsWith("pg:digit:") && "ABCDEF".includes(action.slice(9))) {
       if (pg.radix !== 16) button.classList.add("dim");
     }
     return button;
@@ -1204,7 +1205,7 @@ async function boot() {
   populateConverter();
   setMode("standard");
   try {
-    const version = await engine.init("calculator.wasm?v=20261127133937");
+    const version = await engine.init("calculator.wasm?v=20261127134423");
     els.status.textContent = `wasm v${version} · C++26 bit engine · fast_io floating point · offline ready`;
     if (installPrompt) els.status.textContent += " · installable";
     refreshDisplays();

@@ -73,17 +73,19 @@ export class MathEngine {
   }
 
   groupInteger(integerPart) {
-    if (!this.settings.digitGrouping) return integerPart;
-    const sign = integerPart.startsWith("-") ? "-" : "";
-    const digits = sign ? integerPart.slice(1) : integerPart;
+    const text = String(integerPart ?? "");
+    if (!this.settings.digitGrouping) return text;
+    const sign = text.startsWith("-") ? "-" : "";
+    const digits = sign ? text.slice(1) : text;
     return sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, this.settings.groupSeparator);
   }
 
   // Group a partially typed entry, preserving a trailing decimal point.
   groupEntry(entry) {
-    if (!this.settings.digitGrouping) return entry;
-    const sign = entry.startsWith("-") ? "-" : "";
-    const body = sign ? entry.slice(1) : entry;
+    const text = String(entry ?? "0");
+    if (!this.settings.digitGrouping) return text;
+    const sign = text.startsWith("-") ? "-" : "";
+    const body = sign ? text.slice(1) : text;
     const [whole, fraction] = body.split(".");
     const grouped = this.groupInteger(whole);
     return sign + grouped + (fraction === undefined ? "" : "." + fraction);
@@ -487,12 +489,14 @@ export class StandardCalculator {
 
   toggleSign() {
     if (this.error) return;
+    this.entry = String(this.entry ?? "0");
     if (this.entry.startsWith("-")) this.entry = this.entry.slice(1);
     else this.entry = "-" + this.entry;
   }
 
   backspace() {
     this.error = "";
+    this.entry = String(this.entry ?? "0");
     if (this.waiting) return;
     if (this.entry.length <= 1 || (this.entry.length === 2 && this.entry.startsWith("-"))) {
       this.entry = "0";

@@ -129,6 +129,17 @@ check("percent and standard immediate execution", () => {
   assert.equal(math.parseNumber(calc.entry), 20);
 });
 
+check("defensive entry handling", () => {
+  assert.equal(math.groupEntry(undefined), "0");
+  const calc = new StandardCalculator(math);
+  calc.entry = undefined;
+  calc.toggleSign();
+  assert.equal(calc.entry, "-0");
+  calc.waiting = false;
+  calc.backspace();
+  assert.equal(calc.entry, "0");
+});
+
 check("repeat equals", () => {
   const calc = new StandardCalculator(math);
   calc.digit("2"); calc.operator("+"); calc.digit("3"); calc.equals();

@@ -1,31 +1,31 @@
 /* Calculator PWA — responsive, touch-first, two themes. */
 :root {
-  --bg: #101010;
-  --surface: #1c1c1e;
-  --surface-2: #29292c;
-  --keypad: #18181a;
-  --text: #f5f5f7;
-  --muted: #98989f;
-  --accent: #ff9f0a;
-  --accent-text: #101010;
-  --op: #ff9f0a;
-  --fn: #a5a5ad;
+  --bg: #202020;
+  --surface: #202020;
+  --surface-2: #2b2b2b;
+  --keypad: #323232;
+  --text: #f3f3f3;
+  --muted: #a6a6a6;
+  --accent: #60cdff;
+  --accent-text: #102030;
+  --op: #f3f3f3;
+  --fn: #d8d8d8;
   --border: #3a3a3d;
   --shadow: 0 8px 32px rgba(0, 0, 0, .45);
   --panel-w: 100%;
 }
 
 html[data-theme="light"] {
-  --bg: #f3f3f5;
-  --surface: #ffffff;
-  --surface-2: #e9e9ec;
-  --keypad: #f7f7f9;
+  --bg: #f3f3f3;
+  --surface: #f3f3f3;
+  --surface-2: #e6e6e6;
+  --keypad: #ebebeb;
   --text: #111114;
-  --muted: #66666d;
-  --accent: #0a84ff;
+  --muted: #6a6a6a;
+  --accent: #0078d4;
   --accent-text: #ffffff;
-  --op: #0a84ff;
-  --fn: #55555c;
+  --op: #111114;
+  --fn: #333333;
   --border: #d5d5da;
   --shadow: 0 8px 32px rgba(0, 0, 0, .12);
 }
@@ -61,21 +61,35 @@ button { color: inherit; cursor: pointer; }
   padding-right: env(safe-area-inset-right);
 }
 
+#titlebar {
+  flex: 0 0 auto;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+}
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand-icon { font-size: 15px; color: var(--accent); }
+.win-controls { display: inline-flex; gap: 18px; letter-spacing: 2px; }
+
 #topbar {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 14px;
+  background: var(--bg);
 }
-
+#menuBtn { margin-left: -8px; }
 #title {
   margin: 0;
   flex: 1;
-  font-size: clamp(16px, 4.5vw, 20px);
+  font-size: clamp(20px, 5vw, 26px);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -83,6 +97,8 @@ button { color: inherit; cursor: pointer; }
 }
 
 .top-actions { display: flex; gap: 4px; }
+#topbar .icon-btn { border: 0; background: transparent; min-width: 40px; }
+#topbar .icon-btn:hover { background: var(--surface-2); }
 
 .icon-btn, .mini-btn, .chip, .seg {
   border: 1px solid var(--border);
@@ -172,6 +188,15 @@ button { color: inherit; cursor: pointer; }
   min-height: 100%;
 }
 .view[hidden] { display: none; }
+body[data-mode="standard"] .view,
+body[data-mode="scientific"] .view { width: min(100%, 440px); }
+body[data-mode="programmer"] .view { width: min(100%, 620px); }
+body[data-mode="date"] .view,
+body[data-mode="rational"] .view,
+body[data-mode="mulshift"] .view,
+body[data-mode="history"] .view,
+body[data-mode="memory"] .view,
+body[data-mode="settings"] .view { width: min(100%, 560px); }
 
 /* Calculator modes fill the viewport: a large display, a slim memory row,
    then a keypad whose rows grow to consume the remaining height. */
@@ -187,8 +212,7 @@ body[data-mode="scientific"] #calcView { height: 100%; }
   align-items: flex-end;
   justify-content: flex-end;
   gap: 4px;
-  border-radius: 18px;
-  background: var(--surface);
+  background: transparent;
   overflow: hidden;
 }
 
@@ -314,8 +338,8 @@ body[data-mode="scientific"] #calcView { height: 100%; }
 
 .key {
   min-height: 0;
-  border: 1px solid var(--border);
-  border-radius: 11px;
+  border: 0;
+  border-radius: 8px;
   background: var(--keypad);
   color: var(--text);
   font-size: clamp(18px, 2.8vw, 24px);
@@ -431,15 +455,7 @@ input:focus, select:focus, button:focus-visible, .result:focus-visible {
   user-select: text;
 }
 
-.status {
-  flex: 0 0 auto;
-  padding: 4px 12px calc(4px + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 11px;
-  text-align: center;
-}
+.status { display: none; }
 
 /* The nav is always an overlay, so it never steals space from the keys.
    On wide screens the calculator fills the available area edge to edge. */

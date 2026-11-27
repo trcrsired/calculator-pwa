@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#101010">
 <meta name="description" content="Calculator PWA: standard, scientific, programmer, date and unit conversion with a C++26 wasm bit engine.">
-<link rel="manifest" href="manifest.webmanifest?v=20261127133937">
-<link rel="icon" href="icons/icon.svg?v=20261127133937" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261127133937">
+<link rel="manifest" href="manifest.webmanifest?v=20261127134423">
+<link rel="icon" href="icons/icon.svg?v=20261127134423" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20261127134423">
 <script>
   try {
     var s = JSON.parse(localStorage.getItem("calculator.settings.v1") || "{}");
@@ -23,20 +23,23 @@
 </head>
 <body>
 <div id="app">
+  <header id="titlebar" aria-hidden="true">
+    <span class="brand"><span class="brand-icon">&#9636;</span> Calculator</span>
+    <span class="win-controls"><span>&#8211;</span><span>&#9633;</span><span>&#215;</span></span>
+  </header>
   <header id="topbar">
-    <button id="menuBtn" class="icon-btn" aria-label="Open menu" title="Menu">☰</button>
+    <button id="menuBtn" class="icon-btn" aria-label="Open menu" title="Menu">&#9776;</button>
     <h1 id="title">Standard</h1>
     <div class="top-actions">
       <button id="historyBtn" class="icon-btn" aria-label="History" title="History (Ctrl+H)">&#128336;</button>
-      <button id="memoryBtn" class="icon-btn" aria-label="Memory" title="Memory (Ctrl+M)">M</button>
-      <button id="copyBtn" class="icon-btn" aria-label="Copy result" title="Copy result">&#10697;</button>
-      <button id="themeBtn" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">&#9680;</button>
+      <button id="memoryBtn" class="icon-btn" aria-label="Memory" title="Memory (Ctrl+M)" hidden>M</button>
+      <button id="copyBtn" class="icon-btn" aria-label="Copy result" title="Copy result" hidden>&#10697;</button>
+      <button id="themeBtn" class="icon-btn" aria-label="Toggle theme" title="Toggle theme" hidden>&#9680;</button>
     </div>
   </header>
 
   <div id="shell">
     <nav id="drawer" aria-label="Calculator modes">
-      <div class="drawer-head">Calculator</div>
       <button class="nav-item active" data-mode="standard"><span>&#120;</span>Standard</button>
       <button class="nav-item" data-mode="scientific"><span>&#8747;</span>Scientific</button>
       <button class="nav-item" data-mode="programmer"><span>&#60;&#62;</span>Programmer</button>
@@ -47,7 +50,6 @@
       <button class="nav-item" data-mode="history"><span>&#128336;</span>History</button>
       <button class="nav-item" data-mode="memory"><span>M</span>Memory</button>
       <button class="nav-item" data-mode="settings"><span>&#9881;</span>Settings</button>
-      <div class="drawer-foot">Offline · C++26 wasm</div>
     </nav>
     <div id="drawerScrim" hidden></div>
 
@@ -245,6 +247,6 @@
 
   <div id="status" class="status" role="status">Loading engine…</div>
 </div>
-<script type="module" src="app.js?v=20261127133937"></script>
+<script type="module" src="app.js?v=20261127134423"></script>
 </body>
 </html>
