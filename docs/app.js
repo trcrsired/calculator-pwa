@@ -1204,7 +1204,7 @@ async function boot() {
   populateConverter();
   setMode("standard");
   try {
-    const version = await engine.init("calculator.wasm?v=20261127133526");
+    const version = await engine.init("calculator.wasm?v=20261127133937");
     els.status.textContent = `wasm v${version} · C++26 bit engine · fast_io floating point · offline ready`;
     if (installPrompt) els.status.textContent += " · installable";
     refreshDisplays();

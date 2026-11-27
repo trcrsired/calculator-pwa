@@ -12,15 +12,8 @@
   --fn: #a5a5ad;
   --border: #3a3a3d;
   --shadow: 0 8px 32px rgba(0, 0, 0, .45);
-  --panel-w: 400px;
+  --panel-w: 100%;
 }
-
-body[data-mode="scientific"] { --panel-w: 460px; }
-body[data-mode="programmer"] { --panel-w: 620px; }
-body[data-mode="date"],
-body[data-mode="converter"],
-body[data-mode="rational"],
-body[data-mode="mulshift"] { --panel-w: 560px; }
 
 html[data-theme="light"] {
   --bg: #f3f3f5;
@@ -448,23 +441,13 @@ input:focus, select:focus, button:focus-visible, .result:focus-visible {
   text-align: center;
 }
 
+/* The nav is always an overlay, so it never steals space from the keys.
+   On wide screens the calculator fills the available area edge to edge. */
 @media (min-width: 860px) {
-  #drawer {
-    position: relative;
-    transform: none;
-    width: 250px;
-    flex: 0 0 250px;
-    box-shadow: none;
-  }
-  #drawerScrim { display: none !important; }
-  #menuBtn { display: none; }
-  #main { padding: 16px; }
-  .view {
-    padding: 18px 18px 20px;
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    background: var(--bg);
-  }
+  #drawer { width: min(84vw, 320px); }
+  #main { padding: 0; }
+  .view { padding: 10px 16px 14px; }
+  .display { flex-basis: clamp(180px, 32vh, 340px); }
 }
 
 @media (max-width: 400px) {
