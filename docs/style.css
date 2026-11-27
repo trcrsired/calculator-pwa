@@ -185,6 +185,7 @@ body[data-mode="mulshift"] .view,
 body[data-mode="bmi"] .view,
 body[data-mode="water"] .view,
 body[data-mode="dca"] .view,
+body[data-mode="units"] .view,
 body[data-mode="history"] .view,
 body[data-mode="memory"] .view,
 body[data-mode="settings"] .view { width: min(100%, 560px); }

@@ -82,6 +82,7 @@ const MODE_NAMES = {
   date: "Date Calculation", converter: "Converter",
   rational: "Rational Trig", mulshift: "Mulshift",
   bmi: "BMI", water: "Distilled Water", bigint: "Big Integer", dca: "DCA vs Lump Sum",
+  units: "Unit Converter",
   history: "History", memory: "Memory", settings: "Settings",
 };
 
@@ -90,7 +91,7 @@ const I18N = {
     navStandard: "Standard", navScientific: "Scientific", navProgrammer: "Programmer",
     navDate: "Date Calculation", navRational: "Rational Trig", navMulshift: "Mulshift",
     navBmi: "BMI", navWater: "Distilled Water", navBigint: "Big Integer",
-    navDca: "DCA vs Lump Sum",
+    navDca: "DCA vs Lump Sum", navUnits: "Unit Converter",
     navHistory: "History", navMemory: "Memory", navSettings: "Settings",
     viewDate: "Date Calculation", viewRational: "Rational Trigonometry",
     viewMulshift: "Mulshift — divide without division",
@@ -131,6 +132,7 @@ const I18N = {
     waterNote: "Bottled water is a scam: it is very, very expensive no matter which country you live in — especially in Western markets such as the United States. Plastic bottles leach microplastics and chemicals into the water you drink, damaging your health, and they create enormous plastic waste and pollution. Distilling your own water at home costs a fraction as much and avoids the plastic entirely.",
     waterTapNote: "The problem with tap water is the pipes: even if it leaves the treatment plant clean, old or corroded plumbing can pollute it again on the way to your tap. Utilities add chlorine to compensate, which tastes bad and still gives no guarantee of the water that actually arrives. Heavy metals such as lead can remain in it. Much of what is sold as 'bottled water' is simply tap water with a markup and a plastic bottle.",
     viewDca: "Dollar-cost averaging vs one-time investment",
+    convCategoryLabel: "Category", convFromLabel: "From", convToLabel: "To", convValueLabel: "Value",
     dcaTotal: "Amount to invest ($)", dcaMonths: "Period (months)", dcaFreq: "DCA frequency",
     dcaMonthly: "Monthly", dcaWeekly: "Weekly", dcaQuarterly: "Quarterly",
     dcaReturn: "Expected annual return (%)", dcaTaxRate: "Capital gains tax (%)",
@@ -170,7 +172,7 @@ const I18N = {
     navStandard: "标准", navScientific: "科学", navProgrammer: "程序员",
     navDate: "日期计算", navRational: "有理三角", navMulshift: "乘移位",
     navBmi: "体重指数", navWater: "蒸馏水", navBigint: "大整数",
-    navDca: "定投对比一次性",
+    navDca: "定投对比一次性", navUnits: "单位换算",
     navHistory: "历史记录", navMemory: "内存", navSettings: "设置",
     viewDate: "日期计算", viewRational: "有理三角学",
     viewMulshift: "乘移位 — 免除法",
@@ -211,6 +213,7 @@ const I18N = {
     waterNote: "瓶装水是一场骗局：无论你住在哪个国家，它都非常非常昂贵——在以美国为代表的西方市场尤其离谱。塑料瓶会把微塑料和化学物质释放到饮用水里，损害健康，同时制造巨量塑料垃圾和污染。在家自己蒸馏水的成本只是零头，而且完全避开塑料。",
     waterTapNote: "自来水的问题往往出在管道上：即使水厂出厂时很干净，老旧或腐蚀的管道会在输送途中再次污染它。供水方只好加氯消毒，口感很差，而且仍然无法保证到户水质。铅等重金属也可能残留在水中。而市面上很多所谓“瓶装水”其实就是自来水，只是加了塑料瓶和溢价。",
     viewDca: "定投（DCA）与一次性投资对比",
+    convCategoryLabel: "类别", convFromLabel: "从", convToLabel: "到", convValueLabel: "数值",
     dcaTotal: "投资总额（美元）", dcaMonths: "投资期限（月）", dcaFreq: "定投频率",
     dcaMonthly: "每月", dcaWeekly: "每周", dcaQuarterly: "每季度",
     dcaReturn: "预期年化收益率 (%)", dcaTaxRate: "资本利得税率 (%)",
@@ -287,8 +290,8 @@ function applyLanguage() {
   }
   const modeKey = { standard: "navStandard", scientific: "navScientific", programmer: "navProgrammer",
     date: "navDate", rational: "navRational", mulshift: "navMulshift", bmi: "navBmi",
-    water: "navWater", bigint: "navBigint", dca: "navDca", history: "navHistory",
-    memory: "navMemory", settings: "navSettings" }[state.mode];
+    water: "navWater", bigint: "navBigint", dca: "navDca", units: "navUnits",
+    history: "navHistory", memory: "navMemory", settings: "navSettings" }[state.mode];
   els.title.textContent = modeKey ? tr(modeKey) : (MODE_NAMES[state.mode] || state.mode);
   els.opsToggle.textContent = state.opsExpanded ? tr("hideFunctions") : tr("moreFunctions");
   if (els.setLang) els.setLang.value = state.language;
@@ -306,7 +309,7 @@ const state = {
     expression: "", waiting: true, carry: 0, shiftMode: "logical",
   },
   date: { mode: "difference", sign: 1 },
-  converter: { category: "currency" },
+  converter: { category: "volume" },
   rational: { view: "vector" },
   bmi: { system: "metric" },
   opsExpanded: false,
@@ -515,7 +518,7 @@ function setMode(mode) {
   els.bigintView.hidden = mode !== "bigint";
   els.dcaView.hidden = mode !== "dca";
   els.dateView.hidden = mode !== "date";
-  els.converterView.hidden = mode !== "converter";
+  els.converterView.hidden = mode !== "converter" && mode !== "units";
   els.rationalView.hidden = mode !== "rational";
   els.mulshiftView.hidden = mode !== "mulshift";
   els.bmiView.hidden = mode !== "bmi";
@@ -543,7 +546,7 @@ function setMode(mode) {
   if (mode === "memory") renderMemory();
   if (mode === "settings") syncSettingsUI();
   if (mode === "date") updateDate();
-  if (mode === "converter") updateConverter();
+  if (mode === "converter" || mode === "units") updateConverter();
   if (mode === "rational") updateRational();
   if (mode === "mulshift") updateMulshift();
   if (mode === "bmi") updateBmi();
@@ -1207,7 +1210,8 @@ for (const input of [els.dateFrom, els.dateTo, els.dateAddBase, els.dateYears, e
 // ---------------------------------------------------------------------------
 
 function populateConverter() {
-  const categories = units.allCategories();
+  // Currency rates go stale offline, so the visible unit converter omits it.
+  const categories = units.allCategories().filter((category) => category.id !== "currency");
   els.convCategory.replaceChildren(...categories.map((category) => {
     const option = document.createElement("option");
     option.value = category.id;
@@ -1827,7 +1831,7 @@ els.setAngle.addEventListener("change", () => {
 
 function refreshDisplays() {
   if (["standard", "scientific", "programmer"].includes(state.mode)) setMode(state.mode);
-  if (state.mode === "converter") updateConverter();
+  if (state.mode === "converter" || state.mode === "units") updateConverter();
   if (state.mode === "bigint") displayBigint();
   if (state.mode === "bmi") updateBmi();
   if (state.mode === "water") refreshWater();
@@ -1845,7 +1849,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.altKey) {
-    const modes = { "1": "standard", "2": "scientific", "4": "programmer", "5": "date", "6": "bigint" };
+    const modes = { "1": "standard", "2": "scientific", "4": "programmer", "5": "date", "6": "bigint", "7": "units" };
     if (modes[event.key]) {
       event.preventDefault();
       setMode(modes[event.key]);

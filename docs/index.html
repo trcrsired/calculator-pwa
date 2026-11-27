@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#101010">
 <meta name="description" content="Calculator PWA: standard, scientific, programmer, date and unit conversion with a C++26 wasm bit engine.">
-<link rel="manifest" href="manifest.webmanifest?v=20261127165516">
-<link rel="icon" href="icons/icon.svg?v=20261127165516" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=20261127165516">
+<link rel="manifest" href="manifest.webmanifest?v=20261127170335">
+<link rel="icon" href="icons/icon.svg?v=20261127170335" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=20261127170335">
 <script>
   try {
     var s = JSON.parse(localStorage.getItem("calculator.settings.v1") || "{}");
@@ -46,6 +46,7 @@
       <button class="nav-item" data-mode="water"><span>&#128167;</span><span class="nav-text" data-i18n="navWater">Distilled Water</span></button>
       <button class="nav-item" data-mode="bigint"><span>&#8484;</span><span class="nav-text" data-i18n="navBigint">Big Integer</span></button>
       <button class="nav-item" data-mode="dca"><span>&#128200;</span><span class="nav-text" data-i18n="navDca">DCA vs Lump Sum</span></button>
+      <button class="nav-item" data-mode="units"><span>&#128111;</span><span class="nav-text" data-i18n="navUnits">Unit Converter</span></button>
       <div class="drawer-divider"></div>
       <button class="nav-item" data-mode="history"><span>&#128336;</span><span class="nav-text" data-i18n="navHistory">History</span></button>
       <button class="nav-item" data-mode="memory"><span>M</span><span class="nav-text" data-i18n="navMemory">Memory</span></button>
@@ -140,14 +141,14 @@
 
       <!-- Converter -->
       <section id="converterView" class="view" hidden>
-        <h2 class="view-title">Converter</h2>
-        <label class="field">Category <select id="convCategory"></select></label>
+        <h2 class="view-title" data-i18n="navUnits">Unit Converter</h2>
+        <label class="field"><span data-i18n="convCategoryLabel">Category</span> <select id="convCategory"></select></label>
         <div class="conv-pair">
-          <label class="field">From <select id="convFrom"></select></label>
+          <label class="field"><span data-i18n="convFromLabel">From</span> <select id="convFrom"></select></label>
           <button id="convSwap" class="icon-btn swap" aria-label="Swap units" title="Swap">&#8646;</button>
-          <label class="field">To <select id="convTo"></select></label>
+          <label class="field"><span data-i18n="convToLabel">To</span> <select id="convTo"></select></label>
         </div>
-        <label class="field">Value
+        <label class="field"><span data-i18n="convValueLabel">Value</span>
           <input id="convValue" type="text" inputmode="decimal" value="1" autocomplete="off"
             spellcheck="false" aria-label="Value to convert">
         </label>
@@ -410,6 +411,6 @@
 
   <div id="status" class="status" role="status">Loading engine…</div>
 </div>
-<script type="module" src="app.js?v=20261127165516"></script>
+<script type="module" src="app.js?v=20261127170335"></script>
 </body>
 </html>

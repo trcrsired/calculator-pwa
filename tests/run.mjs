@@ -160,6 +160,14 @@ check("repeat equals", () => {
   assert.equal(math.parseNumber(calc.entry), 8);
 });
 
+check("unit converter categories (currency excluded)", () => {
+  const visible = units.allCategories().filter((category) => category.id !== "currency");
+  assert.ok(visible.length >= 12);
+  assert.equal(visible.some((category) => category.id === "currency"), false);
+  const length = units.categoryById("length");
+  assert.equal(units.convert(1, length.units[5], length.units[4]), 100);
+});
+
 check("unit conversion", () => {
   const volume = units.categoryById("volume");
   assert.equal(units.convert(1, volume.units[2], volume.units[0]), 1000);

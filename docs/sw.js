@@ -1,26 +1,26 @@
 // Calculator PWA service worker: the shell and wasm engine are cached so the
 // whole calculator opens offline.  No network APIs are used at runtime.
-const VERSION = "20261127165516";
+const VERSION = "20261127170335";
 const CACHE = `calculator-cache-v${VERSION}`;
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=20261127165516",
-  "./app.js?v=20261127165516",
-  "./wasm.js?v=20261127165516",
-  "./math.js?v=20261127165516",
-  "./units.js?v=20261127165516",
-  "./datecalc.js?v=20261127165516",
-  "./rational.js?v=20261127165516",
-  "./mulshift.js?v=20261127165516",
-  "./bmi.js?v=20261127165516",
-  "./distilled.js?v=20261127165516",
-  "./language.js?v=20261127165516",
-  "./bigint.js?v=20261127165516",
-  "./dca.js?v=20261127165516",
-  "./calculator.wasm?v=20261127165516",
-  "./manifest.webmanifest?v=20261127165516",
-  "./icons/icon.svg?v=20261127165516",
+  "./style.css?v=20261127170335",
+  "./app.js?v=20261127170335",
+  "./wasm.js?v=20261127170335",
+  "./math.js?v=20261127170335",
+  "./units.js?v=20261127170335",
+  "./datecalc.js?v=20261127170335",
+  "./rational.js?v=20261127170335",
+  "./mulshift.js?v=20261127170335",
+  "./bmi.js?v=20261127170335",
+  "./distilled.js?v=20261127170335",
+  "./language.js?v=20261127170335",
+  "./bigint.js?v=20261127170335",
+  "./dca.js?v=20261127170335",
+  "./calculator.wasm?v=20261127170335",
+  "./manifest.webmanifest?v=20261127170335",
+  "./icons/icon.svg?v=20261127170335",
 ];
 
 self.addEventListener("install", (event) => {
