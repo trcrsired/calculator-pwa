@@ -54,7 +54,9 @@ export class MathEngine {
 
   parseNumber(text) {
     const normalized = this.normalize(text);
-    if (!this.engine.ready) {
+    const wasmReady = this.engine.ready && this.engine.exports &&
+      typeof this.engine.exports.pwa_calc_float_parse === "function";
+    if (!wasmReady) {
       // Keep the calculator usable while the wasm module is loading (or if
       // a host blocks it) — the fallback is ordinary float64 parsing.
       const value = Number(normalized);
@@ -94,7 +96,9 @@ export class MathEngine {
     if (Object.is(value, -0)) value = 0;
     const precision = forceFixed ? 2 : this.settings.decimalPlaces;
     let text;
-    if (!this.engine.ready) {
+    const wasmReady = this.engine.ready && this.engine.exports &&
+      typeof this.engine.exports.pwa_calc_float_format === "function";
+    if (!wasmReady) {
       // JS shortest round-trip fallback, with the same fixed-precision knob.
       text = precision >= 0 ? value.toFixed(precision) : String(Number(value.toPrecision(15)));
     } else {

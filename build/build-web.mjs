@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Copy source/ into docs/ and emit .gz/.br copies for static hosts.
-// No npm dependencies: the readable source is the shipped source.  Each
-// build stamps the service-worker cache name so upgrades are picked up.
+// No npm dependencies: the readable source is the shipped source.  Every
+// build stamps asset URLs (?v=...) as well as the service-worker cache name,
+// so a stale cached app.js/math.js can never survive an upgrade.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -32,13 +33,37 @@ await fs.promises.rm(docs, { recursive: true, force: true });
 await fs.promises.mkdir(docs, { recursive: true });
 const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
 
+const versionedAssets = [
+  "style.css", "app.js", "wasm.js", "math.js", "units.js", "datecalc.js",
+  "rational.js", "mulshift.js", "calculator.wasm", "manifest.webmanifest",
+  "icons/icon.svg",
+].map((name) => `./${name}?v=${stamp}`);
+
 for (const file of await walk(source)) {
   const rel = path.relative(source, file);
   const target = path.join(docs, rel);
   await fs.promises.mkdir(path.dirname(target), { recursive: true });
-  if (rel === "sw.js") {
+  if (rel === "index.html") {
     const text = await fs.promises.readFile(file, "utf8");
-    await fs.promises.writeFile(target, text.replace(/const VERSION = "[^"]*";/, `const VERSION = "${stamp}";`));
+    const stamped = text.replace(
+      /((?:src|href)=")((?!https?:)[^"?]+\.(?:js|css|webmanifest|svg))(")/g,
+      (_match, before, name, after) => `${before}${name}?v=${stamp}${after}`,
+    );
+    await fs.promises.writeFile(target, stamped);
+  } else if (rel === "app.js") {
+    const text = await fs.promises.readFile(file, "utf8");
+    await fs.promises.writeFile(
+      target,
+      text.replace('engine.init("calculator.wasm")', `engine.init("calculator.wasm?v=${stamp}")`),
+    );
+  } else if (rel === "sw.js") {
+    let text = await fs.promises.readFile(file, "utf8");
+    text = text.replace(/const VERSION = "[^"]*";/, `const VERSION = "${stamp}";`);
+    text = text.replace(
+      /const ASSETS = \[[\s\S]*?\];/,
+      `const ASSETS = [\n  "./",\n  "./index.html",\n${versionedAssets.map((name) => `  "${name}",`).join("\n")}\n];`,
+    );
+    await fs.promises.writeFile(target, text);
   } else {
     await fs.promises.copyFile(file, target);
   }
