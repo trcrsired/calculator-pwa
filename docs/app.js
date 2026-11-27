@@ -5,17 +5,17 @@
 // register conversion.  All UI state lives here; the engine never touches
 // the DOM or browser storage.
 
-import { Engine } from "./wasm.js?v=20261127165203";
-import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127165203";
-import * as units from "./units.js?v=20261127165203";
-import * as datecalc from "./datecalc.js?v=20261127165203";
-import * as rational from "./rational.js?v=20261127165203";
-import * as mulshift from "./mulshift.js?v=20261127165203";
-import * as bmi from "./bmi.js?v=20261127165203";
-import * as distilled from "./distilled.js?v=20261127165203";
-import { detectLanguage, browserLanguages } from "./language.js?v=20261127165203";
-import { BigIntCalculator, BigIntError } from "./bigint.js?v=20261127165203";
-import * as dca from "./dca.js?v=20261127165203";
+import { Engine } from "./wasm.js?v=20261127165516";
+import { MathEngine, StandardCalculator, MathError } from "./math.js?v=20261127165516";
+import * as units from "./units.js?v=20261127165516";
+import * as datecalc from "./datecalc.js?v=20261127165516";
+import * as rational from "./rational.js?v=20261127165516";
+import * as mulshift from "./mulshift.js?v=20261127165516";
+import * as bmi from "./bmi.js?v=20261127165516";
+import * as distilled from "./distilled.js?v=20261127165516";
+import { detectLanguage, browserLanguages } from "./language.js?v=20261127165516";
+import { BigIntCalculator, BigIntError } from "./bigint.js?v=20261127165516";
+import * as dca from "./dca.js?v=20261127165516";
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -129,6 +129,7 @@ const I18N = {
     roVsDistilled: "RO minus distilled / L", roVsBottled: "RO minus bottled / L",
     roCheaper: "RO is cheaper than distilling", roNotCheaper: "Distilling is cheaper than RO",
     waterNote: "Bottled water is a scam: it is very, very expensive no matter which country you live in — especially in Western markets such as the United States. Plastic bottles leach microplastics and chemicals into the water you drink, damaging your health, and they create enormous plastic waste and pollution. Distilling your own water at home costs a fraction as much and avoids the plastic entirely.",
+    waterTapNote: "The problem with tap water is the pipes: even if it leaves the treatment plant clean, old or corroded plumbing can pollute it again on the way to your tap. Utilities add chlorine to compensate, which tastes bad and still gives no guarantee of the water that actually arrives. Heavy metals such as lead can remain in it. Much of what is sold as 'bottled water' is simply tap water with a markup and a plastic bottle.",
     viewDca: "Dollar-cost averaging vs one-time investment",
     dcaTotal: "Amount to invest ($)", dcaMonths: "Period (months)", dcaFreq: "DCA frequency",
     dcaMonthly: "Monthly", dcaWeekly: "Weekly", dcaQuarterly: "Quarterly",
@@ -208,6 +209,7 @@ const I18N = {
     roVsDistilled: "RO 减蒸馏 / 升", roVsBottled: "RO 减瓶装 / 升",
     roCheaper: "RO 比蒸馏更便宜", roNotCheaper: "蒸馏比 RO 更便宜",
     waterNote: "瓶装水是一场骗局：无论你住在哪个国家，它都非常非常昂贵——在以美国为代表的西方市场尤其离谱。塑料瓶会把微塑料和化学物质释放到饮用水里，损害健康，同时制造巨量塑料垃圾和污染。在家自己蒸馏水的成本只是零头，而且完全避开塑料。",
+    waterTapNote: "自来水的问题往往出在管道上：即使水厂出厂时很干净，老旧或腐蚀的管道会在输送途中再次污染它。供水方只好加氯消毒，口感很差，而且仍然无法保证到户水质。铅等重金属也可能残留在水中。而市面上很多所谓“瓶装水”其实就是自来水，只是加了塑料瓶和溢价。",
     viewDca: "定投（DCA）与一次性投资对比",
     dcaTotal: "投资总额（美元）", dcaMonths: "投资期限（月）", dcaFreq: "定投频率",
     dcaMonthly: "每月", dcaWeekly: "每周", dcaQuarterly: "每季度",
@@ -1950,7 +1952,7 @@ async function boot() {
   populateConverter();
   setMode("standard");
   try {
-    const version = await engine.init("calculator.wasm?v=20261127165203");
+    const version = await engine.init("calculator.wasm?v=20261127165516");
     els.status.textContent = `wasm v${version} · C++26 bit engine · fast_io floating point · offline ready`;
     if (installPrompt) els.status.textContent += " · installable";
     refreshDisplays();
