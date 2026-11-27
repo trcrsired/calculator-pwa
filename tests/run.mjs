@@ -97,6 +97,14 @@ check("fast_io floating point round-trip", () => {
 const math = new MathEngine(engine);
 math.angleMode = "deg";
 
+check("JS float fallback while wasm is unavailable", () => {
+  const fallback = new MathEngine({ ready: false });
+  assert.equal(fallback.parseNumber("12.5"), 12.5);
+  assert.equal(fallback.format(1 / 3).replace(/\s/g, ""), "0.333333333333333");
+  fallback.settings.decimalPlaces = 2;
+  assert.equal(fallback.format(1 / 3), "0.33");
+});
+
 check("scientific precedence and functions", () => {
   assert.equal(math.evaluate("1+2*3"), 7);
   assert.equal(math.evaluate("(1+2)*3"), 9);

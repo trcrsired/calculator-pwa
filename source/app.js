@@ -19,7 +19,7 @@ const els = {
   calcView: $("calcView"), dateView: $("dateView"), converterView: $("converterView"),
   historyView: $("historyView"), memoryView: $("memoryView"), settingsView: $("settingsView"),
   expression: $("expression"), result: $("result"), memBadge: $("memBadge"),
-  keypad: $("keypad"), progExtras: $("progExtras"), baseDisplay: $("baseDisplay"),
+  memBar: $("memBar"), keypad: $("keypad"), progExtras: $("progExtras"), baseDisplay: $("baseDisplay"),
   wordRow: $("wordRow"), signedBtn: $("signedBtn"), bitPanel: $("bitPanel"),
   dateMode: $("dateMode"), dateDiff: $("dateDiff"), dateAdd: $("dateAdd"),
   dateFrom: $("dateFrom"), dateTo: $("dateTo"), dateDiffResult: $("dateDiffResult"),
@@ -153,6 +153,9 @@ function displayStandard() {
   const expression = standard.error ? "" : standard.expression;
   setDisplay(standard.display, expression, isError);
   els.memBadge.hidden = standard.memory.length === 0;
+  for (const button of els.memBar.querySelectorAll("button[data-memory]")) {
+    button.classList.toggle("has-memory", standard.memory.length !== 0);
+  }
 }
 
 function addHistory(expression, result) {
@@ -230,6 +233,7 @@ function renderMemory() {
 
 function setMode(mode) {
   state.mode = mode;
+  document.body.dataset.mode = mode;
   els.title.textContent = MODE_NAMES[mode] || mode;
   for (const button of els.drawer.querySelectorAll(".nav-item")) {
     button.classList.toggle("active", button.dataset.mode === mode);
@@ -244,9 +248,10 @@ function setMode(mode) {
   els.memoryView.hidden = mode !== "memory";
   els.settingsView.hidden = mode !== "settings";
   els.progExtras.hidden = mode !== "programmer";
+  els.memBar.hidden = !isCalc;
   closeDrawer();
   if (isCalc) {
-    els.keypad.className = "keypad" + (mode === "standard" ? " four" : "");
+    els.keypad.className = "keypad" + (mode === "standard" ? " four" : " five");
     renderKeypad(mode);
     if (mode === "standard") displayStandard();
     else if (mode === "scientific") setDisplay(sci.text || "0", "Press = to evaluate");
@@ -278,8 +283,6 @@ function key(label, action, cls = "", span = 1) {
 function keypadFor(mode) {
   if (mode === "standard") {
     return [
-      key("MC", "memory:clear", "fn"), key("MR", "memory:recall", "fn"),
-      key("M+", "memory:add", "fn"), key("M−", "memory:sub", "fn"),
       key("%", "std:percent", "fn"), key("CE", "std:ce", "fn"),
       key("C", "std:clear", "fn"), key("⌫", "std:back", "fn"),
       key("¹/x", "std:unary:reciprocal", "fn"), key("x²", "std:unary:square", "fn"),
@@ -308,16 +311,19 @@ function keypadFor(mode) {
       key("Ans", "sci:insert:Ans", "fn"), key("n!", "sci:insert:!", "fn"), key("mod", "sci:insert:mod", "fn"),
       key("|x|", "sci:func:abs", "fn"), key("floor", "sci:func:floor", "fn"),
       key("ceil", "sci:func:ceil", "fn"), key("Rand", "sci:func:rand", "fn"), key("DMS", "sci:func:DMS", "fn"),
+      key("cot", "sci:func:cot", "fn"), key("sech", "sci:func:sech", "fn"),
+      key("sec⁻¹", "sci:func:invSec", "fn"), key("csc⁻¹", "sci:func:invCsc", "fn"),
+      key("cot⁻¹", "sci:func:invCot", "fn"),
       key("%", "sci:insert:%", "fn"), key("CE", "sci:ce", "fn"), key("C", "sci:clear", "fn"),
       key("⌫", "sci:back", "fn"), key("±", "sci:negate", "fn"),
       key("7", "digit:7"), key("8", "digit:8"), key("9", "digit:9"),
-      key("÷", "sci:insert:/", "op"), key("MC", "memory:clear", "fn"),
+      key("÷", "sci:insert:/", "op"),
       key("4", "digit:4"), key("5", "digit:5"), key("6", "digit:6"),
-      key("×", "sci:insert:*", "op"), key("MR", "memory:recall", "fn"),
+      key("×", "sci:insert:*", "op"),
       key("1", "digit:1"), key("2", "digit:2"), key("3", "digit:3"),
-      key("−", "sci:insert:-", "op"), key("M+", "memory:add", "fn"),
+      key("−", "sci:insert:-", "op"),
       key("0", "digit:0"), key(".", "sci:decimal"), key("=", "sci:equals", "equals"),
-      key("+", "sci:insert:+", "op"), key("MS", "memory:store", "fn"),
+      key("+", "sci:insert:+", "op"),
     ];
   }
   // Programmer
@@ -375,8 +381,10 @@ els.keypad.addEventListener("click", (event) => {
 
 function runAction(action) {
   const [group, command, extra] = action.split(":");
-  if (!engine.ready && ["std", "sci", "pg", "digit"].includes(group)) {
-    setDisplay("Engine loading…", "", true);
+  // Standard and Scientific work with a JS float64 fallback while wasm
+  // loads; only the programmer bit engine strictly needs the module.
+  if (!engine.ready && group === "pg") {
+    setDisplay("Programmer engine loading…", "", true);
     return;
   }
   try {
@@ -1026,6 +1034,12 @@ for (const button of els.drawer.querySelectorAll(".nav-item")) {
 }
 els.historyBtn.addEventListener("click", () => setMode("history"));
 els.memoryBtn.addEventListener("click", () => setMode("memory"));
+els.memBar.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-memory]");
+  if (!button) return;
+  if (button.dataset.memory === "list") setMode("memory");
+  else memoryAction(button.dataset.memory);
+});
 
 els.themeBtn.addEventListener("click", () => {
   state.theme = resolvedTheme() === "dark" ? "light" : "dark";
@@ -1195,7 +1209,7 @@ async function boot() {
     if (installPrompt) els.status.textContent += " · installable";
     refreshDisplays();
   } catch (error) {
-    els.status.textContent = `Engine unavailable: ${error.message}. Converter and Date still work.`;
+    els.status.textContent = `Engine unavailable: ${error.message}. Standard/Scientific use JS float fallback; Programmer needs wasm.`;
   }
 }
 

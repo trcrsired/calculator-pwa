@@ -53,8 +53,18 @@ export class MathEngine {
   }
 
   parseNumber(text) {
+    const normalized = this.normalize(text);
+    if (!this.engine.ready) {
+      // Keep the calculator usable while the wasm module is loading (or if
+      // a host blocks it) — the fallback is ordinary float64 parsing.
+      const value = Number(normalized);
+      if (!Number.isFinite(value) && normalized.trim() !== "") {
+        throw new MathError("invalid number");
+      }
+      return value;
+    }
     try {
-      return this.engine.parseNumber(this.normalize(text));
+      return this.engine.parseNumber(normalized);
     } catch (error) {
       throw new MathError(error.message || "invalid number");
     }
@@ -84,12 +94,17 @@ export class MathEngine {
     if (Object.is(value, -0)) value = 0;
     const precision = forceFixed ? 2 : this.settings.decimalPlaces;
     let text;
-    try {
-      text = precision >= 0
-        ? this.engine.formatNumber(value, "fixed", precision)
-        : this.engine.formatNumber(value, "auto");
-    } catch (error) {
-      throw new MathError(error.message || "formatting failed");
+    if (!this.engine.ready) {
+      // JS shortest round-trip fallback, with the same fixed-precision knob.
+      text = precision >= 0 ? value.toFixed(precision) : String(Number(value.toPrecision(15)));
+    } else {
+      try {
+        text = precision >= 0
+          ? this.engine.formatNumber(value, "fixed", precision)
+          : this.engine.formatNumber(value, "auto");
+      } catch (error) {
+        throw new MathError(error.message || "formatting failed");
+      }
     }
     // Exponential notation is already compact; leave the mantissa alone.
     if (/[eE][+-]?\d+$/.test(text)) {

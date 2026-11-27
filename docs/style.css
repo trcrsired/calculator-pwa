@@ -12,7 +12,15 @@
   --fn: #a5a5ad;
   --border: #3a3a3d;
   --shadow: 0 8px 32px rgba(0, 0, 0, .45);
+  --panel-w: 400px;
 }
+
+body[data-mode="scientific"] { --panel-w: 460px; }
+body[data-mode="programmer"] { --panel-w: 620px; }
+body[data-mode="date"],
+body[data-mode="converter"],
+body[data-mode="rational"],
+body[data-mode="mulshift"] { --panel-w: 560px; }
 
 html[data-theme="light"] {
   --bg: #f3f3f5;
@@ -152,21 +160,34 @@ button { color: inherit; cursor: pointer; }
 .drawer-divider { height: 1px; background: var(--border); margin: 10px 8px; }
 .drawer-foot { margin-top: auto; padding: 16px 12px 0; color: var(--muted); font-size: 12px; }
 
-#main { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+#main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 
 .view {
-  width: min(100%, 720px);
+  width: min(100%, var(--panel-w));
   margin: 0 auto;
-  padding: 12px 14px 24px;
+  padding: 10px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+  min-height: 100%;
 }
 .view[hidden] { display: none; }
 
+/* Calculator modes fill the viewport: a large display, a slim memory row,
+   then a keypad whose rows grow to consume the remaining height. */
+body[data-mode="standard"] #calcView,
+body[data-mode="scientific"] #calcView { height: 100%; }
+
 .display {
   position: relative;
-  min-height: 118px;
+  flex: 0 0 clamp(140px, 28vh, 260px);
   padding: 16px 18px 12px;
   display: flex;
   flex-direction: column;
@@ -175,9 +196,28 @@ button { color: inherit; cursor: pointer; }
   gap: 4px;
   border-radius: 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
   overflow: hidden;
 }
+
+.mem-bar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: center;
+  min-height: 36px;
+}
+.mem-bar[hidden] { display: none; }
+.mem-bar button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  min-height: 36px;
+  padding: 0 2px;
+  font-size: clamp(11px, 3vw, 13px);
+  border-radius: 8px;
+}
+.mem-bar button:active { background: var(--surface-2); color: var(--text); }
+.mem-bar button.has-memory { color: var(--accent); }
 
 .expression {
   width: 100%;
@@ -191,7 +231,7 @@ button { color: inherit; cursor: pointer; }
 
 .result {
   width: 100%;
-  font-size: clamp(34px, 10vw, 62px);
+  font-size: clamp(42px, 11vw, 66px);
   font-weight: 500;
   letter-spacing: -1px;
   text-align: right;
@@ -270,19 +310,22 @@ button { color: inherit; cursor: pointer; }
 .bit-label { color: var(--muted); font-size: 9px; }
 
 .keypad {
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: minmax(44px, 1fr);
   gap: 8px;
+  min-height: 0;
 }
 .keypad.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 .key {
-  min-height: clamp(52px, 8.5vh, 68px);
+  min-height: 0;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 11px;
   background: var(--keypad);
   color: var(--text);
-  font-size: clamp(18px, 5vw, 23px);
+  font-size: clamp(18px, 2.8vw, 24px);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -290,12 +333,24 @@ button { color: inherit; cursor: pointer; }
   transition: background .1s ease, transform .06s ease;
 }
 .key:hover { background: var(--surface-2); }
-.key.fn { color: var(--fn); font-size: clamp(14px, 3.8vw, 18px); }
-.key.op { color: var(--op); background: var(--surface); }
+.key.fn { color: var(--fn); font-size: clamp(13px, 2vw, 17px); }
+.key.op { color: var(--op); background: var(--surface-2); }
 .key.op.active { background: var(--accent); color: var(--accent-text); }
 .key.equals { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .key.wide { grid-column: span 2; }
 .key.dim { opacity: .35; pointer-events: none; }
+
+/* Programmer packs many panels into one screen, so it scrolls instead of
+   shrinking its bit controls below touch size. */
+body[data-mode="scientific"] .display { flex-basis: clamp(110px, 20vh, 180px); }
+body[data-mode="scientific"] .keypad { grid-auto-rows: minmax(40px, 1fr); }
+
+body[data-mode="programmer"] #calcView { height: auto; min-height: 100%; }
+body[data-mode="programmer"] .display { flex-basis: 130px; }
+body[data-mode="programmer"] .keypad {
+  flex: 0 0 auto;
+  grid-auto-rows: 52px;
+}
 
 .view-title { margin: 4px 0; font-size: 20px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; }
@@ -403,24 +458,33 @@ input:focus, select:focus, button:focus-visible, .result:focus-visible {
   }
   #drawerScrim { display: none !important; }
   #menuBtn { display: none; }
-  .view { padding: 20px 24px 32px; }
-  .key { min-height: 64px; }
+  #main { padding: 16px; }
+  .view {
+    padding: 18px 18px 20px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--bg);
+  }
 }
 
 @media (max-width: 400px) {
-  .view { padding: 8px 8px 16px; }
+  .view { padding: 8px 8px 10px; }
   .keypad { gap: 6px; }
-  .key { border-radius: 11px; font-size: 17px; min-height: 50px; }
-  .key.fn { font-size: 13px; }
-  .display { min-height: 104px; padding: 12px; }
+  .key { border-radius: 9px; font-size: 17px; }
+  .key.fn { font-size: 12px; }
+  .display { padding: 12px; }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
   #topbar { min-height: 44px; }
-  .display { min-height: 74px; padding: 8px 12px; }
+  .display,
+  body[data-mode="programmer"] .display { flex-basis: 92px; padding: 8px 12px; }
   .result { font-size: clamp(26px, 6vh, 38px); }
-  .key { min-height: 40px; border-radius: 10px; }
-  .view { gap: 8px; padding-top: 6px; }
+  .keypad,
+  body[data-mode="programmer"] .keypad { grid-auto-rows: 40px; }
+  .key { border-radius: 8px; }
+  .view { gap: 6px; padding-top: 6px; }
+  .mem-bar { min-height: 28px; }
   .bit-panel { max-height: 88px; }
   .status { display: none; }
 }

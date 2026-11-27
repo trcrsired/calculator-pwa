@@ -1,6 +1,6 @@
 // Calculator PWA service worker: the shell and wasm engine are cached so the
 // whole calculator opens offline.  No network APIs are used at runtime.
-const VERSION = "20261127132235";
+const VERSION = "20261127133159";
 const CACHE = `calculator-cache-v${VERSION}`;
 const ASSETS = [
   "./",
