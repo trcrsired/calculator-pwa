@@ -188,9 +188,10 @@ button { color: inherit; cursor: pointer; }
   min-height: 100%;
 }
 .view[hidden] { display: none; }
+/* Calculator modes use the whole screen; only form-style views stay narrow. */
 body[data-mode="standard"] .view,
-body[data-mode="scientific"] .view { width: min(100%, 440px); }
-body[data-mode="programmer"] .view { width: min(100%, 620px); }
+body[data-mode="scientific"] .view,
+body[data-mode="programmer"] .view { width: 100%; }
 body[data-mode="date"] .view,
 body[data-mode="rational"] .view,
 body[data-mode="mulshift"] .view,
@@ -248,7 +249,7 @@ body[data-mode="scientific"] #calcView { height: 100%; }
 
 .result {
   width: 100%;
-  font-size: clamp(42px, 11vw, 66px);
+  font-size: clamp(42px, 11vw, 96px);
   font-weight: 500;
   letter-spacing: -1px;
   text-align: right;
@@ -342,7 +343,7 @@ body[data-mode="scientific"] #calcView { height: 100%; }
   border-radius: 8px;
   background: var(--keypad);
   color: var(--text);
-  font-size: clamp(18px, 2.8vw, 24px);
+  font-size: clamp(20px, 3vw, 36px);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -350,7 +351,7 @@ body[data-mode="scientific"] #calcView { height: 100%; }
   transition: background .1s ease, transform .06s ease;
 }
 .key:hover { background: var(--surface-2); }
-.key.fn { color: var(--fn); font-size: clamp(13px, 2vw, 17px); }
+.key.fn { color: var(--fn); font-size: clamp(14px, 2vw, 26px); }
 .key.op { color: var(--op); background: var(--surface-2); }
 .key.op.active { background: var(--accent); color: var(--accent-text); }
 .key.equals { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
