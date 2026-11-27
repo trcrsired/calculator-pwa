@@ -35,7 +35,7 @@ const stamp = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
 
 const versionedAssets = [
   "style.css", "app.js", "wasm.js", "math.js", "units.js", "datecalc.js",
-  "rational.js", "mulshift.js", "bmi.js", "distilled.js", "language.js", "calculator.wasm", "manifest.webmanifest",
+  "rational.js", "mulshift.js", "bmi.js", "distilled.js", "language.js", "bigint.js", "dca.js", "calculator.wasm", "manifest.webmanifest",
   "icons/icon.svg",
 ].map((name) => `./${name}?v=${stamp}`);
 

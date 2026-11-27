@@ -14,12 +14,17 @@ import * as mulshift from "./mulshift.js";
 import * as bmi from "./bmi.js";
 import * as distilled from "./distilled.js";
 import { detectLanguage, browserLanguages } from "./language.js";
+import { BigIntCalculator, BigIntError } from "./bigint.js";
+import * as dca from "./dca.js";
 
 const $ = (id) => document.getElementById(id);
 const els = {
   title: $("title"), menuBtn: $("menuBtn"), drawer: $("drawer"), scrim: $("drawerScrim"),
   historyBtn: $("historyBtn"), memoryBtn: $("memoryBtn"), copyBtn: $("copyBtn"), themeBtn: $("themeBtn"),
-  calcView: $("calcView"), dateView: $("dateView"), converterView: $("converterView"),
+  calcView: $("calcView"), bigintView: $("bigintView"),
+  biExpression: $("biExpression"), biResult: $("biResult"), biKeypad: $("biKeypad"),
+  biGroupBtn: $("biGroupBtn"),
+  dateView: $("dateView"), converterView: $("converterView"),
   historyView: $("historyView"), memoryView: $("memoryView"), settingsView: $("settingsView"),
   expression: $("expression"), result: $("result"), memBadge: $("memBadge"), groupBtn: $("groupBtn"),
   ttsBtn: $("ttsBtn"),
@@ -50,6 +55,9 @@ const els = {
   waterPower: $("waterPower"), waterPrice: $("waterPrice"), waterBottleMl: $("waterBottleMl"),
   waterBottlePrice: $("waterBottlePrice"), waterDaily: $("waterDaily"),
   waterMachine: $("waterMachine"), waterResult: $("waterResult"), waterRows: $("waterRows"),
+  dcaView: $("dcaView"), dcaTotal: $("dcaTotal"), dcaMonths: $("dcaMonths"),
+  dcaFreq: $("dcaFreq"), dcaReturn: $("dcaReturn"), dcaTaxRate: $("dcaTaxRate"),
+  dcaLumpRows: $("dcaLumpRows"), dcaDcaRows: $("dcaDcaRows"), dcaResult: $("dcaResult"),
   historyList: $("historyList"), clearHistory: $("clearHistory"),
   memoryList: $("memoryList"), clearMemory: $("clearMemory"),
   setTheme: $("setTheme"), setLang: $("setLang"), setPrecision: $("setPrecision"), setGrouping: $("setGrouping"),
@@ -61,12 +69,13 @@ const els = {
 const engine = new Engine();
 const math = new MathEngine(engine);
 const standard = new StandardCalculator(math);
+const bigcalc = new BigIntCalculator();
 
 const MODE_NAMES = {
   standard: "Standard", scientific: "Scientific", programmer: "Programmer",
   date: "Date Calculation", converter: "Converter",
   rational: "Rational Trig", mulshift: "Mulshift",
-  bmi: "BMI", water: "Distilled Water",
+  bmi: "BMI", water: "Distilled Water", bigint: "Big Integer", dca: "DCA vs Lump Sum",
   history: "History", memory: "Memory", settings: "Settings",
 };
 
@@ -74,7 +83,8 @@ const I18N = {
   en: {
     navStandard: "Standard", navScientific: "Scientific", navProgrammer: "Programmer",
     navDate: "Date Calculation", navRational: "Rational Trig", navMulshift: "Mulshift",
-    navBmi: "BMI", navWater: "Distilled Water",
+    navBmi: "BMI", navWater: "Distilled Water", navBigint: "Big Integer",
+    navDca: "DCA vs Lump Sum",
     navHistory: "History", navMemory: "Memory", navSettings: "Settings",
     viewDate: "Date Calculation", viewRational: "Rational Trigonometry",
     viewMulshift: "Mulshift — divide without division",
@@ -89,6 +99,17 @@ const I18N = {
     waterPrice: "Electricity ($/kWh)", waterBottleMl: "Bottle volume (mL)",
     waterBottlePrice: "Bottle price ($)", waterDaily: "Daily use (L)",
     waterMachine: "Machine price ($)", waterDefaults: "Defaults: 4 L in 4 h at 700 W, $0.20/kWh, vs $2 per 500 mL.",
+    waterNote: "Bottled water is a scam: it is very, very expensive no matter which country you live in — especially in Western markets such as the United States. Plastic bottles leach microplastics and chemicals into the water you drink, damaging your health, and they create enormous plastic waste and pollution. Distilling your own water at home costs a fraction as much and avoids the plastic entirely.",
+    viewDca: "Dollar-cost averaging vs one-time investment",
+    dcaTotal: "Amount to invest ($)", dcaMonths: "Period (months)", dcaFreq: "DCA frequency",
+    dcaMonthly: "Monthly", dcaWeekly: "Weekly", dcaQuarterly: "Quarterly",
+    dcaReturn: "Expected annual return (%)", dcaTaxRate: "Capital gains tax (%)",
+    dcaHint: "Returns are constant; tax is charged once at the end on gains only. Fees, dividend tax and inflation are excluded.",
+    dcaLumpTitle: "One-time investment", dcaDcaTitle: "Dollar-cost averaging",
+    dcaPrincipal: "Invested", dcaFinalPreTax: "Value before tax", dcaGain: "Gain",
+    dcaTax: "Tax on gain", dcaFinalAfterTax: "Value after tax", dcaEffective: "Effective annual return",
+    dcaContribution: "Per purchase", dcaCompare: "After-tax difference",
+    dcaLumpAhead: "One-time investment wins", dcaDcaAhead: "DCA wins", dcaEqual: "Tie",
     waterEnergyCycle: "Energy per cycle", waterEnergyLiter: "Energy per litre",
     waterMinutesLiter: "Time per litre", waterCostCycle: "Cost per cycle",
     waterCostLiter: "Distilled cost / L", waterCostBottle: "Distilled cost / bottle",
@@ -105,6 +126,7 @@ const I18N = {
     angleLabel: "Angles", angleDeg: "Degrees", angleRad: "Radians", angleGrad: "Gradians",
     settingsHint: "All calculations run locally.",
     ttsLabel: "Speak results", resultPrefix: "Result is",
+    biDivZero: "Cannot divide by zero", biInvalid: "Only integers are allowed",
     moreFunctions: "More functions ▾", hideFunctions: "Hide extra operators ▴",
     historyTitle: "History", memoryTitle: "Memory", emptyHistory: "No calculations yet",
     emptyMemory: "Memory is empty", clear: "Clear", clearAll: "Clear all",
@@ -112,7 +134,8 @@ const I18N = {
   zh: {
     navStandard: "标准", navScientific: "科学", navProgrammer: "程序员",
     navDate: "日期计算", navRational: "有理三角", navMulshift: "乘移位",
-    navBmi: "体重指数", navWater: "蒸馏水",
+    navBmi: "体重指数", navWater: "蒸馏水", navBigint: "大整数",
+    navDca: "定投对比一次性",
     navHistory: "历史记录", navMemory: "内存", navSettings: "设置",
     viewDate: "日期计算", viewRational: "有理三角学",
     viewMulshift: "乘移位 — 免除法",
@@ -127,6 +150,17 @@ const I18N = {
     waterPrice: "电价 (美元/千瓦时)", waterBottleMl: "瓶装容量 (毫升)",
     waterBottlePrice: "瓶装价格 (美元)", waterDaily: "每日用水 (升)",
     waterMachine: "机器价格 (美元)", waterDefaults: "默认值：700 瓦运行 4 小时产 4 升，电价 0.2 美元/千瓦时，对比 500 毫升 2 美元的瓶装水。",
+    waterNote: "瓶装水是一场骗局：无论你住在哪个国家，它都非常非常昂贵——在以美国为代表的西方市场尤其离谱。塑料瓶会把微塑料和化学物质释放到饮用水里，损害健康，同时制造巨量塑料垃圾和污染。在家自己蒸馏水的成本只是零头，而且完全避开塑料。",
+    viewDca: "定投（DCA）与一次性投资对比",
+    dcaTotal: "投资总额（美元）", dcaMonths: "投资期限（月）", dcaFreq: "定投频率",
+    dcaMonthly: "每月", dcaWeekly: "每周", dcaQuarterly: "每季度",
+    dcaReturn: "预期年化收益率 (%)", dcaTaxRate: "资本利得税率 (%)",
+    dcaHint: "假设收益率恒定，且只在期末对收益一次性征税；不计手续费、股息税和通胀。",
+    dcaLumpTitle: "一次性投资", dcaDcaTitle: "定投（DCA）",
+    dcaPrincipal: "投入本金", dcaFinalPreTax: "税前市值", dcaGain: "收益",
+    dcaTax: "收益税额", dcaFinalAfterTax: "税后市值", dcaEffective: "实际年化收益",
+    dcaContribution: "每次投入", dcaCompare: "税后差额",
+    dcaLumpAhead: "一次性投资更划算", dcaDcaAhead: "定投更划算", dcaEqual: "两者持平",
     waterEnergyCycle: "每周期耗电", waterEnergyLiter: "每升耗电",
     waterMinutesLiter: "每升耗时", waterCostCycle: "每周期成本",
     waterCostLiter: "蒸馏水成本 / 升", waterCostBottle: "蒸馏水成本 / 瓶",
@@ -143,6 +177,7 @@ const I18N = {
     angleLabel: "角度单位", angleDeg: "度", angleRad: "弧度", angleGrad: "梯度",
     settingsHint: "所有计算均在本地完成。",
     ttsLabel: "朗读结果", resultPrefix: "结果是",
+    biDivZero: "不能除以零", biInvalid: "只允许整数",
     moreFunctions: "更多函数 ▾", hideFunctions: "收起运算符 ▴",
     historyTitle: "历史记录", memoryTitle: "内存", emptyHistory: "暂无计算记录",
     emptyMemory: "内存为空", clear: "清除", clearAll: "全部清除",
@@ -188,7 +223,8 @@ function applyLanguage() {
   }
   const modeKey = { standard: "navStandard", scientific: "navScientific", programmer: "navProgrammer",
     date: "navDate", rational: "navRational", mulshift: "navMulshift", bmi: "navBmi",
-    water: "navWater", history: "navHistory", memory: "navMemory", settings: "navSettings" }[state.mode];
+    water: "navWater", bigint: "navBigint", dca: "navDca", history: "navHistory",
+    memory: "navMemory", settings: "navSettings" }[state.mode];
   els.title.textContent = modeKey ? tr(modeKey) : (MODE_NAMES[state.mode] || state.mode);
   els.opsToggle.textContent = state.opsExpanded ? tr("hideFunctions") : tr("moreFunctions");
   if (els.setLang) els.setLang.value = state.language;
@@ -216,6 +252,7 @@ const pg = state.programmer;
 const sci = state.scientific;
 
 let keypadActions = [];
+let bigKeypadActions = [];
 let installPrompt = null;
 
 // ---------------------------------------------------------------------------
@@ -279,8 +316,11 @@ function applyTheme() {
 }
 
 function syncGroupButton() {
-  els.groupBtn.textContent = math.settings.digitGrouping ? "1,234" : "1234";
+  const text = math.settings.digitGrouping ? "1,234" : "1234";
+  els.groupBtn.textContent = text;
   els.groupBtn.setAttribute("aria-pressed", math.settings.digitGrouping ? "true" : "false");
+  els.biGroupBtn.textContent = text;
+  els.biGroupBtn.setAttribute("aria-pressed", math.settings.digitGrouping ? "true" : "false");
 }
 
 function syncSettingsUI() {
@@ -313,6 +353,16 @@ function displayStandard() {
   for (const button of els.memBar.querySelectorAll("button[data-memory]")) {
     button.classList.toggle("has-memory", standard.memory.length !== 0);
   }
+}
+
+function setBigDisplay(value, expression = "", isError = false) {
+  els.biResult.textContent = value;
+  els.biResult.classList.toggle("error", isError);
+  els.biExpression.textContent = expression;
+}
+
+function displayBigint() {
+  setBigDisplay(math.groupEntry(bigcalc.entry), math.groupEntry(bigcalc.expression));
 }
 
 function addHistory(expression, result) {
@@ -398,6 +448,8 @@ function setMode(mode) {
   }
   const isCalc = ["standard", "scientific", "programmer"].includes(mode);
   els.calcView.hidden = !isCalc;
+  els.bigintView.hidden = mode !== "bigint";
+  els.dcaView.hidden = mode !== "dca";
   els.dateView.hidden = mode !== "date";
   els.converterView.hidden = mode !== "converter";
   els.rationalView.hidden = mode !== "rational";
@@ -419,6 +471,10 @@ function setMode(mode) {
     else if (mode === "scientific") setDisplay(sci.text || "0", "Press = to evaluate");
     else updateProgrammerDisplay();
   }
+  if (mode === "bigint") {
+    renderBigKeypad();
+    displayBigint();
+  }
   if (mode === "history") renderHistory();
   if (mode === "memory") renderMemory();
   if (mode === "settings") syncSettingsUI();
@@ -428,6 +484,7 @@ function setMode(mode) {
   if (mode === "mulshift") updateMulshift();
   if (mode === "bmi") updateBmi();
   if (mode === "water") updateWater();
+  if (mode === "dca") updateDca();
 }
 
 function openDrawer() {
@@ -472,6 +529,19 @@ function keypadFor(mode) {
       key("=", "sci:equals", "equals"),
       key("(", "sci:insert:(", "fn"), key(")", "sci:insert:)", "fn"),
       key("Ans", "sci:insert:Ans", "fn"), key("π", "sci:insert:π", "fn"),
+    ];
+  }
+
+  if (mode === "bigint") {
+    // Integers only — no decimal key.  Digits stay in three aligned columns.
+    return [
+      key("mod", "bi:op:mod", "fn"), key("CE", "bi:ce", "fn"),
+      key("C", "bi:clear", "fn"), key("⌫", "bi:back", "fn"),
+      key("7", "digit:7"), key("8", "digit:8"), key("9", "digit:9"), key("÷", "bi:op:/", "op"),
+      key("4", "digit:4"), key("5", "digit:5"), key("6", "digit:6"), key("×", "bi:op:*", "op"),
+      key("1", "digit:1"), key("2", "digit:2"), key("3", "digit:3"), key("−", "bi:op:-", "op"),
+      key("±", "bi:negate", "fn"), key("0", "digit:0"), key("=", "bi:equals", "equals"),
+      key("+", "bi:op:+", "op"),
     ];
   }
 
@@ -585,6 +655,25 @@ els.keypad.addEventListener("click", (event) => {
   if (action) runAction(action);
 });
 
+function renderBigKeypad() {
+  bigKeypadActions = keypadFor("bigint");
+  els.biKeypad.replaceChildren(...bigKeypadActions.map((item, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "key" + (item.cls ? " " + item.cls : "");
+    button.textContent = trKey(item.rawLabel || item.label);
+    button.dataset.index = String(index);
+    return button;
+  }));
+}
+
+els.biKeypad.addEventListener("click", (event) => {
+  const button = event.target.closest("button.key");
+  if (!button) return;
+  const action = bigKeypadActions[Number(button.dataset.index)]?.action;
+  if (action) runAction(action);
+});
+
 // ---------------------------------------------------------------------------
 // Key actions
 // ---------------------------------------------------------------------------
@@ -605,7 +694,11 @@ function runAction(action) {
         const value = extra ?? command;
         if (state.mode === "programmer") programmerDigit(value);
         else if (state.mode === "scientific") appendScientific(value);
-        else { standard.digit(value); displayStandard(); }
+        else if (state.mode === "bigint") {
+          if (els.biResult.classList.contains("error")) bigcalc.clearAll();
+          bigcalc.digit(value);
+          displayBigint();
+        } else { standard.digit(value); displayStandard(); }
         break;
       }
       case "std":
@@ -617,6 +710,9 @@ function runAction(action) {
       case "pg":
         programmerAction(command, extra);
         break;
+      case "bi":
+        bigintAction(command, extra);
+        break;
       case "memory":
         memoryAction(command);
         break;
@@ -624,10 +720,13 @@ function runAction(action) {
         break;
     }
   } catch (error) {
-    const message = error instanceof MathError ? error.message : error.message || "Error";
+    const message = error instanceof BigIntError ? tr(error.code)
+      : error instanceof MathError ? error.message : error.message || "Error";
     if (state.mode === "standard") {
       standard.error = message;
       displayStandard();
+    } else if (state.mode === "bigint") {
+      setBigDisplay(message, "", true);
     } else if (state.mode === "programmer") {
       setDisplay(message, "", true);
     } else {
@@ -658,6 +757,26 @@ function standardAction(command, extra) {
     default: break;
   }
   displayStandard();
+}
+
+function bigintAction(command, extra) {
+  switch (command) {
+    case "op": bigcalc.operator(extra); break;
+    case "ce": bigcalc.clearEntry(); break;
+    case "clear": bigcalc.clearAll(); break;
+    case "back": bigcalc.backspace(); break;
+    case "negate": bigcalc.toggleSign(); break;
+    case "equals": {
+      const { expression, result } = bigcalc.equals();
+      const text = math.groupEntry(result.toString());
+      setBigDisplay(text, math.groupEntry(expression));
+      addHistory(math.groupEntry(expression), text);
+      speakResult(text);
+      return;
+    }
+    default: break;
+  }
+  displayBigint();
 }
 
 function memoryAction(command) {
@@ -1383,6 +1502,62 @@ for (const input of [els.waterHours, els.waterLiters, els.waterPower, els.waterP
 }
 
 // ---------------------------------------------------------------------------
+// Dollar-cost averaging vs one-time investment
+// ---------------------------------------------------------------------------
+
+function dcaResultRows(section) {
+  return [
+    [tr("dcaPrincipal"), money(section.principal)],
+    [tr("dcaFinalPreTax"), money(section.finalPreTax)],
+    [tr("dcaGain"), money(section.gain)],
+    [tr("dcaTax"), money(section.tax)],
+    [tr("dcaFinalAfterTax"), money(section.afterTax)],
+    [tr("dcaEffective"), `${fmt(section.effective * 100)} %`],
+  ];
+}
+
+function renderDcaRows(target, rows) {
+  target.replaceChildren(...rows.map(([label, value]) => {
+    const row = document.createElement("div");
+    row.className = "conv-row";
+    const name = document.createElement("span");
+    name.textContent = label;
+    const amount = document.createElement("span");
+    amount.textContent = value;
+    row.append(name, amount);
+    return row;
+  }));
+}
+
+function updateDca() {
+  try {
+    const r = dca.analyze({
+      total: parseFormNumber(els.dcaTotal),
+      months: parseFormNumber(els.dcaMonths),
+      periodsPerYear: Number(els.dcaFreq.value),
+      annualReturnPct: parseFormNumber(els.dcaReturn),
+      taxRatePct: parseFormNumber(els.dcaTaxRate),
+    });
+    const lumpRows = dcaResultRows(r.lump);
+    const dcaRowsList = dcaResultRows(r.dca);
+    dcaRowsList.splice(1, 0, [tr("dcaContribution"), money(r.contribution)]);
+    renderDcaRows(els.dcaLumpRows, lumpRows);
+    renderDcaRows(els.dcaDcaRows, dcaRowsList);
+    const verdict = tr(r.winner === "lump" ? "dcaLumpAhead" : r.winner === "dca" ? "dcaDcaAhead" : "dcaEqual");
+    els.dcaResult.textContent = `${tr("dcaCompare")}: ${money(r.difference)}\n${verdict}`;
+  } catch (error) {
+    els.dcaResult.textContent = error.message || "Invalid input";
+    els.dcaLumpRows.replaceChildren();
+    els.dcaDcaRows.replaceChildren();
+  }
+}
+
+for (const input of [els.dcaTotal, els.dcaMonths, els.dcaReturn, els.dcaTaxRate]) {
+  input.addEventListener("input", updateDca);
+}
+els.dcaFreq.addEventListener("change", updateDca);
+
+// ---------------------------------------------------------------------------
 // Settings events, chrome, keyboard, service worker
 // ---------------------------------------------------------------------------
 
@@ -1413,13 +1588,16 @@ function toggleTTS() {
 els.ttsBtn.addEventListener("click", toggleTTS);
 els.setTTS.addEventListener("change", toggleTTS);
 
-els.groupBtn.addEventListener("click", () => {
+function toggleGrouping() {
   math.settings.digitGrouping = !math.settings.digitGrouping;
   syncGroupButton();
   els.setGrouping.checked = math.settings.digitGrouping;
   saveSettings();
   refreshDisplays();
-});
+}
+
+els.groupBtn.addEventListener("click", toggleGrouping);
+els.biGroupBtn.addEventListener("click", toggleGrouping);
 
 els.themeBtn.addEventListener("click", () => {
   state.theme = resolvedTheme() === "dark" ? "light" : "dark";
@@ -1487,8 +1665,10 @@ els.setAngle.addEventListener("change", () => {
 function refreshDisplays() {
   if (["standard", "scientific", "programmer"].includes(state.mode)) setMode(state.mode);
   if (state.mode === "converter") updateConverter();
+  if (state.mode === "bigint") displayBigint();
   if (state.mode === "bmi") updateBmi();
   if (state.mode === "water") updateWater();
+  if (state.mode === "dca") updateDca();
 }
 
 document.addEventListener("keydown", (event) => {
@@ -1502,7 +1682,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.altKey) {
-    const modes = { "1": "standard", "2": "scientific", "4": "programmer", "5": "date" };
+    const modes = { "1": "standard", "2": "scientific", "4": "programmer", "5": "date", "6": "bigint" };
     if (modes[event.key]) {
       event.preventDefault();
       setMode(modes[event.key]);
@@ -1519,6 +1699,7 @@ document.addEventListener("keydown", (event) => {
     const op = { "+": "+", "-": "-", "*": "*", "/": "/" }[key];
     if (state.mode === "standard") standardAction("op", op);
     else if (state.mode === "scientific") appendScientific(op);
+    else if (state.mode === "bigint") runAction(`bi:op:${op}`);
     else runAction(`pg:binary:${ { "+": 0, "-": 1, "*": 2, "/": 3 }[op] }`);
     event.preventDefault();
     return;
@@ -1526,16 +1707,24 @@ document.addEventListener("keydown", (event) => {
   if (key === "=" || key === "Enter") {
     if (state.mode === "standard") runAction("std:equals");
     else if (state.mode === "scientific") runAction("sci:equals");
+    else if (state.mode === "bigint") runAction("bi:equals");
     else if (state.mode === "programmer") runAction("pg:equals");
     event.preventDefault();
     return;
   }
-  if (key === "Backspace") { runAction(state.mode === "programmer" ? "pg:back" : "sci:back"); event.preventDefault(); return; }
-  if (key === "Delete") { runAction(state.mode === "programmer" ? "pg:ce" : "sci:ce"); event.preventDefault(); return; }
+  if (key === "Backspace") {
+    runAction(state.mode === "programmer" ? "pg:back" : state.mode === "bigint" ? "bi:back" : "sci:back");
+    event.preventDefault(); return;
+  }
+  if (key === "Delete") {
+    runAction(state.mode === "programmer" ? "pg:ce" : state.mode === "bigint" ? "bi:ce" : "sci:ce");
+    event.preventDefault(); return;
+  }
   if (key === "Escape") { closeDrawer(); return; }
   if (key === "%") {
     if (state.mode === "standard") runAction("std:percent");
     else if (state.mode === "programmer") runAction("pg:binary:4");
+    else if (state.mode === "bigint") runAction("bi:op:mod");
     else appendScientific("%");
     event.preventDefault();
     return;
@@ -1545,7 +1734,10 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     return;
   }
-  if (key === "F9") { runAction(state.mode === "programmer" ? "pg:negate" : "std:negate"); event.preventDefault(); return; }
+  if (key === "F9") {
+    runAction(state.mode === "programmer" ? "pg:negate" : state.mode === "bigint" ? "bi:negate" : "std:negate");
+    event.preventDefault(); return;
+  }
   if (key === "F2") { setWordSize(64); event.preventDefault(); return; }
   if (key === "F3") { setWordSize(32); event.preventDefault(); return; }
   if (key === "F4") { setWordSize(16); event.preventDefault(); return; }

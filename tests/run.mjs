@@ -14,6 +14,8 @@ import * as mulshift from "../source/mulshift.js";
 import * as bmi from "../source/bmi.js";
 import * as distilled from "../source/distilled.js";
 import { detectLanguage } from "../source/language.js";
+import { BigIntCalculator, BigIntError } from "../source/bigint.js";
+import * as dca from "../source/dca.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const engine = new Engine();
@@ -211,6 +213,68 @@ check("mulshift constant generation", () => {
   assert.equal(powerOfTwo.exact, true);
   assert.equal(powerOfTwo.shift, 3);
   assert.ok(mulshift.cppSnippet(result, 3).includes("unsigned __int128"));
+});
+
+check("big integer arithmetic beyond float64", () => {
+  const calc = new BigIntCalculator();
+  for (const digit of "9007199254740993") calc.digit(digit);
+  calc.operator("+");
+  calc.digit("7");
+  calc.operator("+");
+  for (const digit of "12345678901234567890") calc.digit(digit);
+  const { result } = calc.equals();
+  assert.equal(result, 9007199254740993n + 7n + 12345678901234567890n);
+  assert.equal(typeof result, "bigint");
+});
+
+check("big integer division truncates and mod keeps remainder", () => {
+  const calc = new BigIntCalculator();
+  assert.equal(calc.apply("/", 7n, 2n), 3n);
+  assert.equal(calc.apply("/", -7n, 2n), -3n);
+  assert.equal(calc.apply("/", 7n, -2n), -3n);
+  assert.equal(calc.apply("mod", 7n, 3n), 1n);
+  assert.equal(calc.apply("mod", -7n, 3n), -1n);
+  assert.throws(() => calc.apply("/", 1n, 0n), (error) => error instanceof BigIntError && error.code === "biDivZero");
+  assert.throws(() => calc.apply("mod", 1n, 0n), /divide by zero/);
+});
+
+check("big integer entry, repeat equals and sign", () => {
+  const calc = new BigIntCalculator();
+  calc.digit("6"); calc.digit("4"); calc.operator("/");
+  calc.digit("5"); calc.equals();
+  assert.equal(calc.entry, "12");
+  calc.equals();
+  assert.equal(calc.entry, "2");
+  calc.clearAll();
+  calc.digit("1"); calc.digit("2"); calc.toggleSign();
+  calc.backspace();
+  assert.equal(calc.entry, "-1");
+  calc.clearEntry();
+  assert.equal(calc.entry, "0");
+  assert.equal(calc.waiting, true);
+});
+
+check("DCA vs one-time investment with tax", () => {
+  const flat = dca.analyze({ total: 12000, months: 36, annualReturnPct: 0 });
+  assert.equal(flat.periods, 36);
+  assert.equal(flat.contribution, 12000 / 36);
+  assert.ok(Math.abs(flat.lump.finalPreTax - 12000) < 1e-9);
+  assert.ok(Math.abs(flat.dca.finalPreTax - 12000) < 1e-9);
+  assert.equal(flat.lump.tax, 0);
+  assert.equal(flat.winner, "equal");
+
+  const growing = dca.analyze({ total: 12000, months: 36, annualReturnPct: 8, taxRatePct: 20 });
+  assert.ok(growing.lump.finalPreTax > growing.dca.finalPreTax);
+  assert.ok(Math.abs(growing.lump.finalPreTax - 12000 * Math.pow(1.08, 3)) < 1e-9);
+  assert.ok(Math.abs(growing.lump.tax - (growing.lump.gain * 0.2)) < 1e-9);
+  assert.ok(Math.abs(growing.dca.afterTax - (growing.dca.finalPreTax - growing.dca.tax)) < 1e-9);
+  assert.equal(growing.winner, "lump");
+  assert.ok(Math.abs(growing.difference - (growing.lump.afterTax - growing.dca.afterTax)) < 1e-9);
+
+  const weekly = dca.analyze({ total: 1200, months: 12, periodsPerYear: 52, annualReturnPct: 4 });
+  assert.equal(weekly.periods, 52);
+  assert.throws(() => dca.analyze({ total: 0, months: 12 }), /positive/);
+  assert.throws(() => dca.analyze({ total: 100, months: 12, taxRatePct: 101 }), /at most 100/);
 });
 
 check("browser language detection falls back to English", () => {

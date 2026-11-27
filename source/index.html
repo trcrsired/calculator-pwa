@@ -44,6 +44,8 @@
       <button class="nav-item" data-mode="mulshift"><span>&#8811;</span><span class="nav-text" data-i18n="navMulshift">Mulshift</span></button>
       <button class="nav-item" data-mode="bmi"><span>&#9878;</span><span class="nav-text" data-i18n="navBmi">BMI</span></button>
       <button class="nav-item" data-mode="water"><span>&#128167;</span><span class="nav-text" data-i18n="navWater">Distilled Water</span></button>
+      <button class="nav-item" data-mode="bigint"><span>&#8484;</span><span class="nav-text" data-i18n="navBigint">Big Integer</span></button>
+      <button class="nav-item" data-mode="dca"><span>&#128200;</span><span class="nav-text" data-i18n="navDca">DCA vs Lump Sum</span></button>
       <div class="drawer-divider"></div>
       <button class="nav-item" data-mode="history"><span>&#128336;</span><span class="nav-text" data-i18n="navHistory">History</span></button>
       <button class="nav-item" data-mode="memory"><span>M</span><span class="nav-text" data-i18n="navMemory">Memory</span></button>
@@ -96,6 +98,17 @@
         </div>
 
         <div id="keypad" class="keypad" role="group" aria-label="Calculator keys"></div>
+      </section>
+
+      <!-- Big integer calculator: integers only, truncating division, mod -->
+      <section id="bigintView" class="view" hidden>
+        <div class="display">
+          <button id="biGroupBtn" class="group-toggle" type="button"
+            title="Toggle thousands separator" aria-label="Toggle thousands separator">1234</button>
+          <div id="biExpression" class="expression" aria-live="polite"></div>
+          <div id="biResult" class="result" aria-live="polite" tabindex="0">0</div>
+        </div>
+        <div id="biKeypad" class="keypad four" role="group" aria-label="Big integer keys"></div>
       </section>
 
       <!-- Date calculation -->
@@ -263,8 +276,45 @@
             <input id="waterMachine" type="text" inputmode="decimal" value="0" autocomplete="off" spellcheck="false"></label>
         </div>
         <p class="hint" data-i18n="waterDefaults">Defaults: 4 L in 4 h at 700 W, $0.20/kWh, vs $2 per 500 mL.</p>
+        <p class="hint water-note" data-i18n="waterNote">Bottled water is a scam: it is very, very expensive no matter which country you live in — especially in Western markets such as the United States. Plastic bottles leach microplastics and chemicals into the water you drink, damaging your health, and they create enormous plastic waste and pollution. Distilling your own water at home costs a fraction as much and avoids the plastic entirely.</p>
         <div id="waterResult" class="date-result">—</div>
         <div id="waterRows" class="conv-all"></div>
+      </section>
+
+      <!-- DCA vs one-time investment, with capital-gains tax -->
+      <section id="dcaView" class="view" hidden>
+        <h2 class="view-title" data-i18n="viewDca">Dollar-cost averaging vs one-time investment</h2>
+        <div class="triple">
+          <label><span data-i18n="dcaTotal">Amount to invest ($)</span>
+            <input id="dcaTotal" type="text" inputmode="decimal" value="12000" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="dcaMonths">Period (months)</span>
+            <input id="dcaMonths" type="text" inputmode="decimal" value="36" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="dcaReturn">Expected annual return (%)</span>
+            <input id="dcaReturn" type="text" inputmode="decimal" value="8" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="triple">
+          <label class="field"><span data-i18n="dcaFreq">DCA frequency</span>
+            <select id="dcaFreq">
+              <option value="12" data-i18n="dcaMonthly">Monthly</option>
+              <option value="52" data-i18n="dcaWeekly">Weekly</option>
+              <option value="4" data-i18n="dcaQuarterly">Quarterly</option>
+            </select>
+          </label>
+          <label><span data-i18n="dcaTaxRate">Capital gains tax (%)</span>
+            <input id="dcaTaxRate" type="text" inputmode="decimal" value="20" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="hint" data-i18n="dcaHint">Returns are constant; tax is charged once at the end on gains only. Fees, dividend tax and inflation are excluded.</p>
+        <div class="dca-grid">
+          <div>
+            <div class="section-label" data-i18n="dcaLumpTitle">One-time investment</div>
+            <div id="dcaLumpRows" class="conv-all"></div>
+          </div>
+          <div>
+            <div class="section-label" data-i18n="dcaDcaTitle">Dollar-cost averaging</div>
+            <div id="dcaDcaRows" class="conv-all"></div>
+          </div>
+        </div>
+        <div id="dcaResult" class="date-result">—</div>
       </section>
 
       <!-- History / Memory / Settings -->

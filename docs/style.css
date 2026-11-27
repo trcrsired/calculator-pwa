@@ -177,12 +177,14 @@ button { color: inherit; cursor: pointer; }
 /* Calculator modes use the whole screen; only form-style views stay narrow. */
 body[data-mode="standard"] .view,
 body[data-mode="scientific"] .view,
-body[data-mode="programmer"] .view { width: 100%; }
+body[data-mode="programmer"] .view,
+body[data-mode="bigint"] .view { width: 100%; }
 body[data-mode="date"] .view,
 body[data-mode="rational"] .view,
 body[data-mode="mulshift"] .view,
 body[data-mode="bmi"] .view,
 body[data-mode="water"] .view,
+body[data-mode="dca"] .view,
 body[data-mode="history"] .view,
 body[data-mode="memory"] .view,
 body[data-mode="settings"] .view { width: min(100%, 560px); }
@@ -190,7 +192,8 @@ body[data-mode="settings"] .view { width: min(100%, 560px); }
 /* Calculator modes fill the viewport: a large display, a slim memory row,
    then a keypad whose rows grow to consume the remaining height. */
 body[data-mode="standard"] #calcView,
-body[data-mode="scientific"] #calcView { height: 100%; }
+body[data-mode="scientific"] #calcView,
+body[data-mode="bigint"] #bigintView { height: 100%; }
 
 .display {
   position: relative;
@@ -489,6 +492,8 @@ input:focus, select:focus, button:focus-visible, .result:focus-visible {
 .check input { width: 22px; height: 22px; accent-color: var(--accent); }
 .hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .section-label { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.water-note { border-left: 3px solid var(--accent); padding-left: 10px; }
+.dca-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .record-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .record-actions .mini-btn { min-height: 36px; min-width: 44px; font-size: 13px; }
 .code-block {

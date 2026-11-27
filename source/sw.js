@@ -16,6 +16,8 @@ const ASSETS = [
   "./bmi.js",
   "./distilled.js",
   "./language.js",
+  "./bigint.js",
+  "./dca.js",
   "./calculator.wasm",
   "./manifest.webmanifest",
   "./icons/icon.svg",
