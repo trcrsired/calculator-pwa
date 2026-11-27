@@ -1,0 +1,1202 @@
+// Calculator PWA — UI controller.
+//
+// Standard/Scientific arithmetic uses float64 through math.js; the
+// Programmer mode calls the C++26 wasm engine for every bit operation and
+// register conversion.  All UI state lives here; the engine never touches
+// the DOM or browser storage.
+
+import { Engine } from "./wasm.js";
+import { MathEngine, StandardCalculator, MathError } from "./math.js";
+import * as units from "./units.js";
+import * as datecalc from "./datecalc.js";
+import * as rational from "./rational.js";
+import * as mulshift from "./mulshift.js";
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  title: $("title"), menuBtn: $("menuBtn"), drawer: $("drawer"), scrim: $("drawerScrim"),
+  historyBtn: $("historyBtn"), memoryBtn: $("memoryBtn"), copyBtn: $("copyBtn"), themeBtn: $("themeBtn"),
+  calcView: $("calcView"), dateView: $("dateView"), converterView: $("converterView"),
+  historyView: $("historyView"), memoryView: $("memoryView"), settingsView: $("settingsView"),
+  expression: $("expression"), result: $("result"), memBadge: $("memBadge"),
+  keypad: $("keypad"), progExtras: $("progExtras"), baseDisplay: $("baseDisplay"),
+  wordRow: $("wordRow"), signedBtn: $("signedBtn"), bitPanel: $("bitPanel"),
+  dateMode: $("dateMode"), dateDiff: $("dateDiff"), dateAdd: $("dateAdd"),
+  dateFrom: $("dateFrom"), dateTo: $("dateTo"), dateDiffResult: $("dateDiffResult"),
+  dateAddBase: $("dateAddBase"), dateYears: $("dateYears"), dateMonths: $("dateMonths"),
+  dateDays: $("dateDays"), dateSign: $("dateSign"), dateAddResult: $("dateAddResult"),
+  convCategory: $("convCategory"), convFrom: $("convFrom"), convTo: $("convTo"),
+  convSwap: $("convSwap"), convValue: $("convValue"), convResult: $("convResult"), convAll: $("convAll"),
+  rationalView: $("rationalView"), ratMode: $("ratMode"), ratVector: $("ratVector"),
+  ratTriangle: $("ratTriangle"), ratHeight: $("ratHeight"),
+  rvX1: $("rvX1"), rvY1: $("rvY1"), rvX2: $("rvX2"), rvY2: $("rvY2"),
+  rvResult: $("rvResult"), rvColors: $("rvColors"),
+  rtQ1: $("rtQ1"), rtQ2: $("rtQ2"), rtQ3: $("rtQ3"), rtResult: $("rtResult"),
+  rhDistance: $("rhDistance"), rhAngle: $("rhAngle"), rhResult: $("rhResult"),
+  rhBase: $("rhBase"), rhSA: $("rhSA"), rhSB: $("rhSB"), rhTwoResult: $("rhTwoResult"),
+  mulshiftView: $("mulshiftView"), msBits: $("msBits"), msDiv: $("msDiv"),
+  msShift: $("msShift"), msCompute: $("msCompute"), msResult: $("msResult"),
+  msTable: $("msTable"), msCode: $("msCode"),
+  historyList: $("historyList"), clearHistory: $("clearHistory"),
+  memoryList: $("memoryList"), clearMemory: $("clearMemory"),
+  setTheme: $("setTheme"), setPrecision: $("setPrecision"), setGrouping: $("setGrouping"),
+  setGroupSep: $("setGroupSep"), setDecimalSep: $("setDecimalSep"), setAngle: $("setAngle"),
+  status: $("status"),
+};
+
+const engine = new Engine();
+const math = new MathEngine(engine);
+const standard = new StandardCalculator(math);
+
+const MODE_NAMES = {
+  standard: "Standard", scientific: "Scientific", programmer: "Programmer",
+  date: "Date Calculation", converter: "Converter",
+  rational: "Rational Trig", mulshift: "Mulshift",
+  history: "History", memory: "Memory", settings: "Settings",
+};
+
+const state = {
+  mode: "standard",
+  theme: "system",
+  history: [],
+  scientific: { text: "", inverse: false, hyperbolic: false, angle: "deg" },
+  programmer: {
+    value: "0", radix: 10, bits: 64, signed: false, pending: null, accumulator: "0",
+    expression: "", waiting: true, carry: 0, shiftMode: "logical",
+  },
+  date: { mode: "difference", sign: 1 },
+  converter: { category: "currency" },
+  rational: { view: "vector" },
+};
+
+const pg = state.programmer;
+const sci = state.scientific;
+
+let keypadActions = [];
+let installPrompt = null;
+
+// ---------------------------------------------------------------------------
+// Settings and theme
+// ---------------------------------------------------------------------------
+
+function loadSettings() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem("calculator.settings.v1") || "{}") || {};
+  } catch { /* private mode or damaged settings */ }
+  Object.assign(math.settings, {
+    decimalPlaces: saved.decimalPlaces ?? -1,
+    digitGrouping: saved.digitGrouping ?? true,
+    groupSeparator: saved.groupSeparator ?? ",",
+    decimalSeparator: saved.decimalSeparator ?? ".",
+  });
+  state.theme = saved.theme || "system";
+  sci.angle = saved.angle || "deg";
+  math.angleMode = sci.angle;
+  try {
+    const history = JSON.parse(localStorage.getItem("calculator.history.v1") || "[]");
+    if (Array.isArray(history)) state.history = history.slice(0, 20);
+    const memory = JSON.parse(localStorage.getItem("calculator.memory.v1") || "[]");
+    if (Array.isArray(memory)) standard.memory = memory.slice(0, 100);
+  } catch { /* ignore damaged local data */ }
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem("calculator.settings.v1", JSON.stringify({
+      theme: state.theme,
+      decimalPlaces: math.settings.decimalPlaces,
+      digitGrouping: math.settings.digitGrouping,
+      groupSeparator: math.settings.groupSeparator,
+      decimalSeparator: math.settings.decimalSeparator,
+      angle: sci.angle,
+    }));
+    localStorage.setItem("calculator.history.v1", JSON.stringify(state.history));
+    localStorage.setItem("calculator.memory.v1", JSON.stringify(standard.memory));
+  } catch { /* private mode */ }
+}
+
+function resolvedTheme() {
+  if (state.theme !== "system") return state.theme;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+}
+
+function applyTheme() {
+  const theme = resolvedTheme();
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", theme === "light" ? "#f3f3f5" : "#101010");
+  els.setTheme.value = state.theme;
+}
+
+function syncSettingsUI() {
+  els.setPrecision.value = String(math.settings.decimalPlaces);
+  els.setGrouping.checked = math.settings.digitGrouping;
+  els.setGroupSep.value = math.settings.groupSeparator;
+  els.setDecimalSep.value = math.settings.decimalSeparator;
+  els.setAngle.value = sci.angle;
+  els.setTheme.value = state.theme;
+}
+
+// ---------------------------------------------------------------------------
+// Display and history
+// ---------------------------------------------------------------------------
+
+function setDisplay(value, expression = "", isError = false) {
+  els.result.textContent = value;
+  els.result.classList.toggle("error", isError);
+  els.expression.textContent = expression;
+}
+
+function displayStandard() {
+  const isError = !!standard.error;
+  const expression = standard.error ? "" : standard.expression;
+  setDisplay(standard.display, expression, isError);
+  els.memBadge.hidden = standard.memory.length === 0;
+}
+
+function addHistory(expression, result) {
+  state.history.unshift({ expression, result, at: Date.now() });
+  state.history = state.history.slice(0, 20);
+  saveSettings();
+  if (state.mode === "history") renderHistory();
+}
+
+function renderHistory() {
+  if (!state.history.length) {
+    els.historyList.innerHTML = '<div class="empty">No calculations yet</div>';
+    return;
+  }
+  els.historyList.replaceChildren(...state.history.map((entry, index) => {
+    const button = document.createElement("button");
+    button.className = "record";
+    button.type = "button";
+    button.title = "Restore this expression";
+    const expression = document.createElement("span");
+    expression.className = "record-expression";
+    expression.textContent = entry.expression;
+    const result = document.createElement("span");
+    result.className = "record-result";
+    result.textContent = entry.result;
+    button.append(expression, result);
+    button.addEventListener("click", () => restoreHistory(index));
+    return button;
+  }));
+}
+
+function restoreHistory(index) {
+  const entry = state.history[index];
+  if (!entry) return;
+  setMode("scientific");
+  sci.text = entry.expression.replace(/\s*=\s*$/, "");
+  setDisplay(sci.text, "Press = to evaluate");
+}
+
+function renderMemory() {
+  if (!standard.memory.length) {
+    els.memoryList.innerHTML = '<div class="empty">Memory is empty</div>';
+    els.memBadge.hidden = true;
+    return;
+  }
+  els.memBadge.hidden = false;
+  els.memoryList.replaceChildren(...standard.memory.map((value, index) => {
+    const row = document.createElement("div");
+    row.className = "record";
+    const result = document.createElement("span");
+    result.className = "record-result";
+    result.textContent = math.format(value);
+    const actions = document.createElement("div");
+    actions.className = "record-actions";
+    for (const [label, handler] of [
+      ["MR", () => { standard.show(value); setMode("standard"); displayStandard(); }],
+      ["M+", () => { standard.memory[index] += standard.value(); saveSettings(); renderMemory(); }],
+      ["M−", () => { standard.memory[index] -= standard.value(); saveSettings(); renderMemory(); }],
+      ["MC", () => { standard.memory.splice(index, 1); saveSettings(); renderMemory(); }],
+    ]) {
+      const button = document.createElement("button");
+      button.className = "mini-btn";
+      button.textContent = label;
+      button.addEventListener("click", handler);
+      actions.append(button);
+    }
+    row.append(result, actions);
+    return row;
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Mode switching and keypad construction
+// ---------------------------------------------------------------------------
+
+function setMode(mode) {
+  state.mode = mode;
+  els.title.textContent = MODE_NAMES[mode] || mode;
+  for (const button of els.drawer.querySelectorAll(".nav-item")) {
+    button.classList.toggle("active", button.dataset.mode === mode);
+  }
+  const isCalc = ["standard", "scientific", "programmer"].includes(mode);
+  els.calcView.hidden = !isCalc;
+  els.dateView.hidden = mode !== "date";
+  els.converterView.hidden = mode !== "converter";
+  els.rationalView.hidden = mode !== "rational";
+  els.mulshiftView.hidden = mode !== "mulshift";
+  els.historyView.hidden = mode !== "history";
+  els.memoryView.hidden = mode !== "memory";
+  els.settingsView.hidden = mode !== "settings";
+  els.progExtras.hidden = mode !== "programmer";
+  closeDrawer();
+  if (isCalc) {
+    els.keypad.className = "keypad" + (mode === "standard" ? " four" : "");
+    renderKeypad(mode);
+    if (mode === "standard") displayStandard();
+    else if (mode === "scientific") setDisplay(sci.text || "0", "Press = to evaluate");
+    else updateProgrammerDisplay();
+  }
+  if (mode === "history") renderHistory();
+  if (mode === "memory") renderMemory();
+  if (mode === "settings") syncSettingsUI();
+  if (mode === "date") updateDate();
+  if (mode === "converter") updateConverter();
+  if (mode === "rational") updateRational();
+  if (mode === "mulshift") updateMulshift();
+}
+
+function openDrawer() {
+  els.drawer.classList.add("open");
+  els.scrim.hidden = false;
+}
+
+function closeDrawer() {
+  els.drawer.classList.remove("open");
+  els.scrim.hidden = true;
+}
+
+function key(label, action, cls = "", span = 1) {
+  return { label, action, cls, span };
+}
+
+function keypadFor(mode) {
+  if (mode === "standard") {
+    return [
+      key("MC", "memory:clear", "fn"), key("MR", "memory:recall", "fn"),
+      key("M+", "memory:add", "fn"), key("M−", "memory:sub", "fn"),
+      key("%", "std:percent", "fn"), key("CE", "std:ce", "fn"),
+      key("C", "std:clear", "fn"), key("⌫", "std:back", "fn"),
+      key("¹/x", "std:unary:reciprocal", "fn"), key("x²", "std:unary:square", "fn"),
+      key("√", "std:unary:sqrt", "fn"), key("÷", "std:op:/", "op"),
+      key("7", "digit:7"), key("8", "digit:8"), key("9", "digit:9"), key("×", "std:op:*", "op"),
+      key("4", "digit:4"), key("5", "digit:5"), key("6", "digit:6"), key("−", "std:op:-", "op"),
+      key("1", "digit:1"), key("2", "digit:2"), key("3", "digit:3"), key("+", "std:op:+", "op"),
+      key("±", "std:negate", "fn"), key("0", "digit:0"), key(".", "std:decimal"),
+      key("=", "std:equals", "equals"),
+    ];
+  }
+  if (mode === "scientific") {
+    return [
+      key("2nd", "sci:inverse", "fn"), key("hyp", "sci:hyperbolic", "fn"),
+      key("DEG", "sci:angle", "fn"), key("(", "sci:insert:(", "fn"), key(")", "sci:insert:)", "fn"),
+      key("sin", "sci:func:sin", "fn"), key("cos", "sci:func:cos", "fn"),
+      key("tan", "sci:func:tan", "fn"), key("sec", "sci:func:sec", "fn"), key("csc", "sci:func:csc", "fn"),
+      key("sinh", "sci:func:sin", "fn"), key("cosh", "sci:func:cos", "fn"),
+      key("tanh", "sci:func:tan", "fn"), key("log", "sci:func:log", "fn"), key("ln", "sci:func:ln", "fn"),
+      key("x²", "sci:func:x2", "fn"), key("x³", "sci:func:cube", "fn"),
+      key("√x", "sci:func:sqrt", "fn"), key("³√x", "sci:func:cubeRoot", "fn"),
+      key("¹/x", "sci:func:invert", "fn"),
+      key("x^y", "sci:insert:^", "fn"), key("ʸ√x", "sci:insert:root", "fn"),
+      key("10^x", "sci:func:ten", "fn"), key("e^x", "sci:func:ln", "fn"), key("2^x", "sci:func:twoPowerX", "fn"),
+      key("π", "sci:insert:π", "fn"), key("e", "sci:insert:e", "fn"),
+      key("Ans", "sci:insert:Ans", "fn"), key("n!", "sci:insert:!", "fn"), key("mod", "sci:insert:mod", "fn"),
+      key("|x|", "sci:func:abs", "fn"), key("floor", "sci:func:floor", "fn"),
+      key("ceil", "sci:func:ceil", "fn"), key("Rand", "sci:func:rand", "fn"), key("DMS", "sci:func:DMS", "fn"),
+      key("%", "sci:insert:%", "fn"), key("CE", "sci:ce", "fn"), key("C", "sci:clear", "fn"),
+      key("⌫", "sci:back", "fn"), key("±", "sci:negate", "fn"),
+      key("7", "digit:7"), key("8", "digit:8"), key("9", "digit:9"),
+      key("÷", "sci:insert:/", "op"), key("MC", "memory:clear", "fn"),
+      key("4", "digit:4"), key("5", "digit:5"), key("6", "digit:6"),
+      key("×", "sci:insert:*", "op"), key("MR", "memory:recall", "fn"),
+      key("1", "digit:1"), key("2", "digit:2"), key("3", "digit:3"),
+      key("−", "sci:insert:-", "op"), key("M+", "memory:add", "fn"),
+      key("0", "digit:0"), key(".", "sci:decimal"), key("=", "sci:equals", "equals"),
+      key("+", "sci:insert:+", "op"), key("MS", "memory:store", "fn"),
+    ];
+  }
+  // Programmer
+  return [
+    key("AND", "pg:binary:5", "fn"), key("OR", "pg:binary:6", "fn"),
+    key("NOT", "pg:unary:0", "fn"), key("NAND", "pg:binary:8", "fn"), key("NOR", "pg:binary:9", "fn"),
+    key("XOR", "pg:binary:7", "fn"), key("MOD", "pg:binary:4", "fn"),
+    key("Lsh", "pg:shift:0", "fn"), key("Rsh", "pg:shift:1", "fn"), key("Rol", "pg:shift:3", "fn"),
+    key("Ror", "pg:shift:4", "fn"), key("RolC", "pg:shiftc:0", "fn"),
+    key("RorC", "pg:shiftc:1", "fn"), key("BSWAP", "pg:unary:2", "fn"),
+    key("POP", "pg:unary:7", "fn"),
+    key("CZ", "pg:unary:10", "fn"), key("CO", "pg:unary:11", "fn"),
+    key("CLZ", "pg:unary:8", "fn"), key("CLO", "pg:unary:9", "fn"),
+    key("BW", "pg:unary:5", "fn"), key("BCEIL", "pg:unary:3", "fn"),
+    key("BFLOOR", "pg:unary:4", "fn"), key("SGL", "pg:unary:6", "fn"), key("NEG", "pg:unary:1", "fn"),
+    key("A", "pg:digit:A", "fn"), key("B", "pg:digit:B", "fn"),
+    key("C", "pg:digit:C", "fn"), key("D", "pg:digit:D", "fn"), key("E", "pg:digit:E", "fn"),
+    key("F", "pg:digit:F", "fn"), key("7", "pg:digit:7"), key("8", "pg:digit:8"),
+    key("9", "pg:digit:9"), key("÷", "pg:binary:3", "op"),
+    key("4", "pg:digit:4"), key("5", "pg:digit:5"), key("6", "pg:digit:6"),
+    key("×", "pg:binary:2", "op"), key("CE", "pg:ce", "fn"),
+    key("1", "pg:digit:1"), key("2", "pg:digit:2"), key("3", "pg:digit:3"),
+    key("−", "pg:binary:1", "op"), key("C", "pg:clear", "fn"),
+    key("0", "pg:digit:0"), key("±", "pg:negate", "fn"),
+    key("=", "pg:equals", "equals"), key("+", "pg:binary:0", "op"), key("⌫", "pg:back", "fn"),
+  ];
+}
+
+function renderKeypad(mode) {
+  keypadActions = keypadFor(mode);
+  els.keypad.replaceChildren(...keypadActions.map((item, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "key" + (item.cls ? " " + item.cls : "");
+    if (item.span > 1) button.classList.add("wide");
+    button.textContent = item.label;
+    button.dataset.index = String(index);
+    if (item.action.startsWith("pg:digit:") && "ABCDEF".includes(item.action.slice(9))) {
+      if (pg.radix !== 16) button.classList.add("dim");
+    }
+    return button;
+  }));
+}
+
+els.keypad.addEventListener("click", (event) => {
+  const button = event.target.closest("button.key");
+  if (!button || button.classList.contains("dim")) return;
+  const action = keypadActions[Number(button.dataset.index)]?.action;
+  if (action) runAction(action);
+});
+
+// ---------------------------------------------------------------------------
+// Key actions
+// ---------------------------------------------------------------------------
+
+function runAction(action) {
+  const [group, command, extra] = action.split(":");
+  if (!engine.ready && ["std", "sci", "pg", "digit"].includes(group)) {
+    setDisplay("Engine loading…", "", true);
+    return;
+  }
+  try {
+    switch (group) {
+      case "digit":
+        if (state.mode === "programmer") programmerDigit(extra);
+        else if (state.mode === "scientific") appendScientific(extra);
+        else { standard.digit(extra); displayStandard(); }
+        break;
+      case "std":
+        standardAction(command, extra);
+        break;
+      case "sci":
+        scientificAction(command, extra);
+        break;
+      case "pg":
+        programmerAction(command, extra);
+        break;
+      case "memory":
+        memoryAction(command);
+        break;
+      default:
+        break;
+    }
+  } catch (error) {
+    const message = error instanceof MathError ? error.message : error.message || "Error";
+    if (state.mode === "standard") {
+      standard.error = message;
+      displayStandard();
+    } else if (state.mode === "programmer") {
+      setDisplay(message, "", true);
+    } else {
+      setDisplay(message, sci.text, true);
+    }
+  }
+}
+
+function standardAction(command, extra) {
+  switch (command) {
+    case "percent": standard.percent(); break;
+    case "ce": standard.clearEntry(); break;
+    case "clear": standard.clearAll(); break;
+    case "back": standard.backspace(); break;
+    case "negate": standard.toggleSign(); break;
+    case "decimal": standard.decimal(); break;
+    case "op": standard.operator(extra); break;
+    case "equals": {
+      const result = standard.equals();
+      if (result) addHistory(result.expression, math.format(result.result));
+      break;
+    }
+    case "unary": standard.unary(extra); break;
+    default: break;
+  }
+  displayStandard();
+}
+
+function memoryAction(command) {
+  switch (command) {
+    case "clear": standard.memoryClear(); break;
+    case "recall": standard.memoryRecall(); break;
+    case "add": standard.memoryAdd(); break;
+    case "sub": standard.memorySubtract(); break;
+    case "store": standard.memoryStore(); break;
+    default: break;
+  }
+  saveSettings();
+  if (state.mode === "standard") displayStandard();
+  else if (state.mode === "memory") renderMemory();
+  else updateProgrammerDisplay();
+}
+
+// ---- scientific expression entry -----------------------------------------
+
+function appendScientific(text) {
+  if (els.result.classList.contains("error")) sci.text = "";
+  sci.text += text;
+  setDisplay(sci.text || "0", "Press = to evaluate");
+}
+
+function scientificAction(command, extra) {
+  switch (command) {
+    case "insert":
+      appendScientific(extra === "root" ? "^(1/)" : extra);
+      break;
+    case "func": {
+      const mapped = math.functionForButton(extra, { inverse: sci.inverse, hyperbolic: sci.hyperbolic });
+      if (mapped === "invert") appendScientific("1/(");
+      else if (mapped === "x2") appendScientific("^2");
+      else if (mapped === "cube") appendScientific("^3");
+      else if (mapped === "cubeRoot") appendScientific("^(1/3)");
+      else if (mapped === "ten") appendScientific("10^(");
+      else if (mapped === "twoPowerX") appendScientific("2^(");
+      else appendScientific(mapped + "(");
+      break;
+    }
+    case "inverse":
+      sci.inverse = !sci.inverse;
+      setDisplay(sci.text || "0", `2nd ${sci.inverse ? "on" : "off"}`);
+      break;
+    case "hyperbolic":
+      sci.hyperbolic = !sci.hyperbolic;
+      setDisplay(sci.text || "0", `hyp ${sci.hyperbolic ? "on" : "off"}`);
+      break;
+    case "angle": {
+      const order = ["deg", "rad", "grad"];
+      sci.angle = order[(order.indexOf(sci.angle) + 1) % 3];
+      math.angleMode = sci.angle;
+      math.settings.angleMode = sci.angle;
+      saveSettings();
+      setDisplay(sci.text || "0", `Angles: ${sci.angle.toUpperCase()}`);
+      break;
+    }
+    case "negate":
+      appendScientific("(-)");
+      break;
+    case "decimal":
+      appendScientific(".");
+      break;
+    case "back":
+      sci.text = sci.text.slice(0, -1);
+      setDisplay(sci.text || "0", "Press = to evaluate");
+      break;
+    case "ce":
+      sci.text = "";
+      setDisplay("0", "Press = to evaluate");
+      break;
+    case "clear":
+      sci.text = "";
+      math.answer = 0;
+      setDisplay("0", "");
+      break;
+    case "equals": {
+      const value = math.evaluate(sci.text, sci.angle);
+      const formatted = math.format(value);
+      const expression = `${sci.text} =`;
+      setDisplay(formatted, expression);
+      sci.text = formatted;
+      addHistory(expression, formatted);
+      break;
+    }
+    default: break;
+  }
+}
+
+// ---- programmer -----------------------------------------------------------
+
+function pgDisplay(text) {
+  if (pg.radix === 2) return text.replace(/(.{4})/g, "$1 ").trim();
+  if (pg.radix === 16) return text.replace(/(.{4})/g, "$1 ").trim();
+  if (math.settings.digitGrouping && pg.radix === 10) return math.groupEntry(text);
+  return text;
+}
+
+function updateProgrammerDisplay(expression = pg.expression) {
+  pg.expression = expression;
+  const value = pgDisplay(pg.value);
+  setDisplay(value, expression);
+  for (const row of els.baseDisplay.querySelectorAll(".base-row")) {
+    const radix = Number(row.dataset.radix);
+    row.querySelector(".base-value").textContent = pgDisplay(engine.convert(pg.value, pg.radix, radix, pg.bits, pg.signed));
+    row.classList.toggle("active", radix === pg.radix);
+  }
+  for (const chip of els.wordRow.querySelectorAll(".chip[data-bits]")) {
+    chip.classList.toggle("active", Number(chip.dataset.bits) === pg.bits);
+  }
+  els.signedBtn.textContent = pg.signed ? "SIGNED" : "UNSIGNED";
+  els.signedBtn.classList.toggle("active", pg.signed);
+  renderBitPanel();
+  renderKeypadIfNeeded();
+}
+
+function renderKeypadIfNeeded() {
+  if (state.mode !== "programmer") return;
+  for (const button of els.keypad.querySelectorAll("button.key")) {
+    const action = keypadActions[Number(button.dataset.index)]?.action || "";
+    if (action.startsWith("pg:digit:") && "ABCDEF".includes(action.slice(9))) {
+      button.classList.toggle("dim", pg.radix !== 16);
+    }
+  }
+}
+
+function renderBitPanel() {
+  const { lo, hi } = engine.parts(pg.value, pg.radix, pg.bits);
+  const buttons = [];
+  for (let index = 0; index < pg.bits; ++index) {
+    const bit = index < 32 ? (lo >>> index) & 1 : (hi >>> (index - 32)) & 1;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "bit" + (bit ? " on" : "");
+    button.title = `Bit ${index} — tap to flip`;
+    button.innerHTML = `${bit}<br><span class="bit-label">${index}</span>`;
+    button.addEventListener("click", () => {
+      pg.value = engine.bitFlip(pg.value, index, pg.radix, pg.bits, pg.signed);
+      updateProgrammerDisplay();
+    });
+    buttons.push(button);
+  }
+  els.bitPanel.replaceChildren(...buttons);
+}
+
+function programmerDigit(digit) {
+  const allowed = pg.radix === 16 ? 16 : pg.radix === 10 ? 10 : pg.radix === 8 ? 8 : 2;
+  const value = parseInt(digit, 16);
+  if (!Number.isFinite(value) || value >= allowed) return;
+  if (pg.waiting || pg.value === "0") pg.value = digit;
+  else pg.value += digit;
+  pg.value = engine.convert(pg.value, pg.radix, pg.radix, pg.bits, pg.signed);
+  pg.waiting = false;
+  if (pg.pending) pg.expression = `${pg.accumulator} ${pg.pendingLabel || pg.pending}`;
+  updateProgrammerDisplay();
+}
+
+function programmerAction(command, extra) {
+  switch (command) {
+    case "digit":
+      programmerDigit(extra);
+      break;
+    case "binary": {
+      const op = Number(extra);
+      // A pending shift/rotate has its own operand entry; discard it when a
+      // plain binary operator is chosen instead.
+      if (typeof pg.pending === "object") pg.pending = null;
+      if (pg.pending !== null && !pg.waiting) {
+        pg.accumulator = engine.binary(pg.pending, pg.accumulator, pg.value, pg.radix, pg.bits, pg.signed);
+        pg.value = pg.accumulator;
+      } else {
+        pg.accumulator = pg.value;
+      }
+      pg.pending = op;
+      pg.pendingLabel = { 0: "+", 1: "−", 2: "×", 3: "÷", 4: "mod", 5: "AND", 6: "OR", 7: "XOR", 8: "NAND", 9: "NOR", 10: "MIN", 11: "MAX" }[op];
+      pg.waiting = true;
+      updateProgrammerDisplay(`${pg.accumulator} ${pg.pendingLabel}`);
+      break;
+    }
+    case "unary": {
+      pg.value = engine.unary(Number(extra), pg.value, pg.radix, pg.radix, pg.bits, pg.signed);
+      pg.waiting = false;
+      updateProgrammerDisplay();
+      break;
+    }
+    case "shift": {
+      const op = Number(extra);
+      pg.pending = { type: "shift", op };
+      pg.pendingLabel = ["Lsh", "Rsh", "SAR", "Rol", "Ror"][op];
+      pg.accumulator = pg.value;
+      pg.value = "0";
+      pg.waiting = true;
+      updateProgrammerDisplay(`${pg.accumulator} ${pg.pendingLabel}`);
+      break;
+    }
+    case "shiftc": {
+      const op = Number(extra);
+      pg.pending = { type: "rotateCarry", op };
+      pg.pendingLabel = op === 0 ? "RolC" : "RorC";
+      pg.accumulator = pg.value;
+      pg.value = "0";
+      pg.waiting = true;
+      updateProgrammerDisplay(`${pg.accumulator} ${pg.pendingLabel}`);
+      break;
+    }
+    case "equals": {
+      let result;
+      let expression;
+      if (pg.pending && typeof pg.pending === "object") {
+        const count = engine.parseNumber(engine.convert(pg.value, pg.radix, 10, pg.bits, false));
+        if (pg.pending.type === "shift") {
+          result = engine.shift(pg.pending.op, pg.accumulator, count, pg.radix, pg.bits, pg.signed);
+        } else {
+          const rotated = engine.rotateCarry(pg.pending.op, pg.accumulator, count, pg.radix, pg.bits, pg.signed, pg.carry);
+          result = rotated.text;
+          pg.carry = rotated.carry;
+        }
+        expression = `${pg.accumulator} ${pg.pendingLabel} ${pg.value} =`;
+      } else if (pg.pending !== null) {
+        result = engine.binary(pg.pending, pg.accumulator, pg.value, pg.radix, pg.bits, pg.signed);
+        expression = `${pg.accumulator} ${pg.pendingLabel} ${pg.value} =`;
+      } else {
+        result = pg.value;
+        expression = `${pg.value} =`;
+      }
+      pg.value = result;
+      pg.accumulator = result;
+      pg.pending = null;
+      pg.pendingLabel = "";
+      pg.waiting = true;
+      updateProgrammerDisplay(expression);
+      addHistory(expression, result);
+      break;
+    }
+    case "negate":
+      pg.value = engine.unary(1, pg.value, pg.radix, pg.radix, pg.bits, pg.signed);
+      updateProgrammerDisplay();
+      break;
+    case "back":
+      pg.value = pg.value.length > 1 ? pg.value.slice(0, -1) : "0";
+      updateProgrammerDisplay();
+      break;
+    case "ce":
+      pg.value = "0";
+      pg.waiting = true;
+      updateProgrammerDisplay("");
+      break;
+    case "clear":
+      pg.value = "0";
+      pg.accumulator = "0";
+      pg.pending = null;
+      pg.waiting = true;
+      pg.carry = 0;
+      updateProgrammerDisplay("");
+      break;
+    default: break;
+  }
+}
+
+function setRadix(radix) {
+  if (radix === pg.radix) return;
+  pg.value = engine.convert(pg.value, pg.radix, radix, pg.bits, pg.signed);
+  pg.accumulator = engine.convert(pg.accumulator, pg.radix, radix, pg.bits, pg.signed);
+  pg.radix = radix;
+  updateProgrammerDisplay();
+}
+
+function setWordSize(bits) {
+  pg.value = engine.convert(pg.value, pg.radix, pg.radix, bits, pg.signed);
+  pg.accumulator = engine.convert(pg.accumulator, pg.radix, pg.radix, bits, pg.signed);
+  pg.bits = bits;
+  updateProgrammerDisplay();
+}
+
+els.baseDisplay.addEventListener("click", (event) => {
+  const row = event.target.closest(".base-row");
+  if (row) setRadix(Number(row.dataset.radix));
+});
+
+els.wordRow.addEventListener("click", (event) => {
+  const chip = event.target.closest(".chip[data-bits]");
+  if (chip) setWordSize(Number(chip.dataset.bits));
+});
+
+els.signedBtn.addEventListener("click", () => {
+  pg.signed = !pg.signed;
+  updateProgrammerDisplay();
+});
+
+// ---------------------------------------------------------------------------
+// Date Calculation
+// ---------------------------------------------------------------------------
+
+function updateDate() {
+  if (!els.dateFrom.value) {
+    const today = datecalc.today();
+    const iso = (d) => `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
+    els.dateFrom.value = iso(today);
+    els.dateTo.value = iso(today);
+    els.dateAddBase.value = iso(today);
+  }
+  try {
+    if (state.date.mode === "difference") {
+      const from = parseISODay(els.dateFrom.value);
+      const to = parseISODay(els.dateTo.value);
+      els.dateDiffResult.textContent = datecalc.formatDifference(datecalc.difference(from, to));
+    } else {
+      const base = parseISODay(els.dateAddBase.value);
+      const result = datecalc.addToDate(base, {
+        years: clampOffset(els.dateYears.value),
+        months: clampOffset(els.dateMonths.value),
+        days: clampOffset(els.dateDays.value),
+        sign: state.date.sign,
+      });
+      els.dateAddResult.textContent = datecalc.formatDate(result);
+    }
+  } catch (error) {
+    const target = state.date.mode === "difference" ? els.dateDiffResult : els.dateAddResult;
+    target.textContent = "Date out of Bound";
+  }
+}
+
+function parseISODay(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  return { year, month, day };
+}
+
+function clampOffset(value) {
+  const number = Number(value);
+  return Math.max(0, Math.min(999, Number.isFinite(number) ? Math.trunc(number) : 0));
+}
+
+els.dateMode.addEventListener("click", (event) => {
+  const button = event.target.closest(".seg");
+  if (!button) return;
+  state.date.mode = button.dataset.dateMode;
+  for (const seg of els.dateMode.querySelectorAll(".seg")) seg.classList.toggle("active", seg === button);
+  els.dateDiff.hidden = state.date.mode !== "difference";
+  els.dateAdd.hidden = state.date.mode !== "add";
+  updateDate();
+});
+
+els.dateSign.addEventListener("click", (event) => {
+  const button = event.target.closest(".seg");
+  if (!button) return;
+  state.date.sign = Number(button.dataset.sign);
+  for (const seg of els.dateSign.querySelectorAll(".seg")) seg.classList.toggle("active", seg === button);
+  updateDate();
+});
+
+for (const input of [els.dateFrom, els.dateTo, els.dateAddBase, els.dateYears, els.dateMonths, els.dateDays]) {
+  input.addEventListener("input", updateDate);
+}
+
+// ---------------------------------------------------------------------------
+// Converter
+// ---------------------------------------------------------------------------
+
+function populateConverter() {
+  const categories = units.allCategories();
+  els.convCategory.replaceChildren(...categories.map((category) => {
+    const option = document.createElement("option");
+    option.value = category.id;
+    option.textContent = category.name;
+    return option;
+  }));
+  els.convCategory.value = state.converter.category;
+  populateUnits();
+}
+
+function populateUnits() {
+  const category = units.categoryById(els.convCategory.value);
+  state.converter.category = category.id;
+  const makeOptions = () => category.units.map((unit, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = `${unit.name} (${unit.abbr})`;
+    return option;
+  });
+  els.convFrom.replaceChildren(...makeOptions());
+  els.convTo.replaceChildren(...makeOptions());
+  if (category.units.length > 1) els.convTo.selectedIndex = 1;
+  updateConverter();
+}
+
+function parseConverterInput() {
+  const text = String(els.convValue.value).replace(/,/g, "");
+  if (engine.ready) {
+    try { return engine.parseNumber(text); }
+    catch { return Number(text); }
+  }
+  return Number(text);
+}
+
+function updateConverter() {
+  const category = units.categoryById(els.convCategory.value);
+  const from = category.units[Number(els.convFrom.value)];
+  const to = category.units[Number(els.convTo.value)];
+  const value = parseConverterInput();
+  if (!Number.isFinite(value) || (!units.supportsNegative(category.id) && value < 0)) {
+    els.convResult.textContent = "Invalid input";
+    els.convAll.replaceChildren();
+    return;
+  }
+  let result;
+  try { result = units.convert(value, from, to); }
+  catch { result = NaN; }
+  if (!Number.isFinite(result)) {
+    els.convResult.textContent = "Invalid input";
+    els.convAll.replaceChildren();
+    return;
+  }
+  els.convResult.textContent = `${math.format(result)} ${to.abbr}`;
+  const rows = [];
+  for (const unit of category.units) {
+    if (unit === from) continue;
+    const converted = units.convert(value, from, unit);
+    if (!Number.isFinite(converted)) continue;
+    const row = document.createElement("div");
+    row.className = "conv-row";
+    const label = document.createElement("span");
+    label.textContent = unit.name + (unit.fun ? " (about)" : "");
+    const amount = document.createElement("span");
+    amount.textContent = `${math.format(converted)} ${unit.abbr}`;
+    row.append(label, amount);
+    rows.push(row);
+  }
+  els.convAll.replaceChildren(...rows);
+}
+
+els.convCategory.addEventListener("change", populateUnits);
+els.convFrom.addEventListener("change", updateConverter);
+els.convTo.addEventListener("change", updateConverter);
+els.convValue.addEventListener("input", updateConverter);
+els.convSwap.addEventListener("click", () => {
+  const from = els.convFrom.selectedIndex;
+  els.convFrom.selectedIndex = els.convTo.selectedIndex;
+  els.convTo.selectedIndex = from;
+  updateConverter();
+});
+
+// ---------------------------------------------------------------------------
+// Rational trigonometry
+// ---------------------------------------------------------------------------
+
+function ratNumber(input) {
+  const text = String(input.value).replace(/,/g, "");
+  if (engine.ready) {
+    try { return engine.parseNumber(text); }
+    catch { /* fall through to JS parsing */ }
+  }
+  return Number(text);
+}
+
+function fmt(value) {
+  return typeof value === "number" && Number.isFinite(value) ? math.format(value) : String(value);
+}
+
+function updateRational() {
+  const view = state.rational.view;
+  try {
+    if (view === "vector") {
+      const p1 = { x: ratNumber(els.rvX1), y: ratNumber(els.rvY1) };
+      const p2 = { x: ratNumber(els.rvX2), y: ratNumber(els.rvY2) };
+      const vector = { x: p2.x - p1.x, y: p2.y - p1.y };
+      const Q = rational.quadrance(p1, p2);
+      const spreadX = Q === 0 ? NaN : vector.y * vector.y / Q;
+      const spreadY = Q === 0 ? NaN : vector.x * vector.x / Q;
+      const angle = rational.angleFromSpread(spreadX);
+      els.rvResult.textContent =
+        `Q = ${fmt(Q)}   d = ${fmt(Math.sqrt(Q))}\n` +
+        `spread to x-axis = ${fmt(spreadX)}  (${fmt(angle)}°)\n` +
+        `spread to y-axis = ${fmt(spreadY)}`;
+      const colors = rational.coloredSpreads(vector.x, vector.y);
+      const rows = [
+        ["Blue Q (Euclidean)", fmt(colors.q)],
+        ["Blue spread", fmt(colors.blue)],
+        ["Red Q (Minkowski)", fmt(colors.redQ)],
+        ["Red spread", fmt(colors.red)],
+        ["Green spread (vs ↗️)", fmt(colors.green)],
+        ["Spread vs ↗️ (general)", fmt(rational.spread(vector, { x: 1, y: 1 }))],
+      ];
+      els.rvColors.replaceChildren(...rows.map(([label, value]) => {
+        const row = document.createElement("div");
+        row.className = "conv-row";
+        const name = document.createElement("span");
+        name.textContent = label;
+        const amount = document.createElement("span");
+        amount.textContent = value;
+        row.append(name, amount);
+        return row;
+      }));
+    } else if (view === "triangle") {
+      const Q1 = ratNumber(els.rtQ1);
+      const Q2 = ratNumber(els.rtQ2);
+      const Q3 = ratNumber(els.rtQ3);
+      const triangle = rational.triangleFromQuadrances(Q1, Q2, Q3);
+      els.rtResult.textContent =
+        `s₁ = ${fmt(triangle.s1)} (${fmt(rational.angleFromSpread(triangle.s1))}°)\n` +
+        `s₂ = ${fmt(triangle.s2)} (${fmt(rational.angleFromSpread(triangle.s2))}°)\n` +
+        `s₃ = ${fmt(triangle.s3)} (${fmt(rational.angleFromSpread(triangle.s3))}°)\n` +
+        `quadrea A = ${fmt(triangle.A)}`;
+    } else {
+      const distanceToBase = ratNumber(els.rhDistance);
+      const angle = ratNumber(els.rhAngle);
+      const spread = rational.spreadFromAngle(angle, "deg");
+      const heightQ = rational.heightQuadrance(distanceToBase * distanceToBase, spread);
+      els.rhResult.textContent =
+        `spread s = ${fmt(spread)}\n` +
+        `Q(height) = ${fmt(heightQ)} m²\n` +
+        `height = ${fmt(Math.sqrt(heightQ))} m\n` +
+        `slope Q = ${fmt(distanceToBase * distanceToBase + heightQ)} m²`;
+      const base = ratNumber(els.rhBase);
+      const sA = ratNumber(els.rhSA);
+      const sB = ratNumber(els.rhSB);
+      const height = rational.heightFromTwoStations(base, sA, sB);
+      els.rhTwoResult.textContent =
+        `two-station height = ${fmt(height)} m\n` +
+        `height quadrance = ${fmt(height * height)} m²`;
+    }
+  } catch (error) {
+    const target = view === "vector" ? els.rvResult : view === "triangle" ? els.rtResult : els.rhResult;
+    target.textContent = error.message || "Invalid input";
+  }
+}
+
+els.ratMode.addEventListener("click", (event) => {
+  const button = event.target.closest(".seg");
+  if (!button) return;
+  state.rational.view = button.dataset.rat;
+  for (const seg of els.ratMode.querySelectorAll(".seg")) seg.classList.toggle("active", seg === button);
+  els.ratVector.hidden = state.rational.view !== "vector";
+  els.ratTriangle.hidden = state.rational.view !== "triangle";
+  els.ratHeight.hidden = state.rational.view !== "height";
+  updateRational();
+});
+
+for (const input of [els.rvX1, els.rvY1, els.rvX2, els.rvY2, els.rtQ1, els.rtQ2,
+  els.rtQ3, els.rhDistance, els.rhAngle, els.rhBase, els.rhSA, els.rhSB]) {
+  input.addEventListener("input", updateRational);
+}
+
+// ---------------------------------------------------------------------------
+// Mulshift constant generator
+// ---------------------------------------------------------------------------
+
+function updateMulshift() {
+  try {
+    const bits = Number(els.msBits.value);
+    const divisor = els.msDiv.value.trim();
+    if (!/^\d+$/.test(divisor) || BigInt(divisor) <= 0n) throw new Error("divisor must be a positive integer");
+    const extra = els.msShift.value.trim() === "" ? null : Number(els.msShift.value.trim());
+    const result = mulshift.findMulshift({ bits, divisor, extraShift: extra });
+    els.msResult.textContent =
+      `M = ${result.multiplier} (0x${result.multiplier.toString(16).toUpperCase()})\n` +
+      `k = ${result.k}   ${result.powerOfTwo ? "exact shift" : `extra shift s = ${result.s}`}\n` +
+      `${result.formula}\n` +
+      `verified ${result.verification.checked} samples, worst error ${result.verification.worst}`;
+    const rows = mulshift.sampleTable(result.multiplier, result.k, divisor, bits).map((sample) => {
+      const row = document.createElement("div");
+      row.className = "conv-row";
+      const label = document.createElement("span");
+      label.textContent = `x = ${sample.x}`;
+      const value = document.createElement("span");
+      value.textContent = `${sample.actual} / ${sample.expected}`;
+      row.append(label, value);
+      return row;
+    });
+    els.msTable.replaceChildren(...rows);
+    els.msCode.textContent = mulshift.cppSnippet(result, divisor);
+  } catch (error) {
+    els.msResult.textContent = error.message || "Invalid input";
+    els.msTable.replaceChildren();
+    els.msCode.textContent = "";
+  }
+}
+
+els.msCompute.addEventListener("click", updateMulshift);
+for (const input of [els.msBits, els.msDiv, els.msShift]) {
+  input.addEventListener("input", updateMulshift);
+}
+
+// ---------------------------------------------------------------------------
+// Settings events, chrome, keyboard, service worker
+// ---------------------------------------------------------------------------
+
+els.menuBtn.addEventListener("click", openDrawer);
+els.scrim.addEventListener("click", closeDrawer);
+for (const button of els.drawer.querySelectorAll(".nav-item")) {
+  button.addEventListener("click", () => setMode(button.dataset.mode));
+}
+els.historyBtn.addEventListener("click", () => setMode("history"));
+els.memoryBtn.addEventListener("click", () => setMode("memory"));
+
+els.themeBtn.addEventListener("click", () => {
+  state.theme = resolvedTheme() === "dark" ? "light" : "dark";
+  applyTheme();
+  saveSettings();
+});
+
+els.copyBtn.addEventListener("click", async () => {
+  const text = els.result.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    els.status.textContent = "Copied result";
+  } catch {
+    els.status.textContent = "Copy is unavailable in this context";
+  }
+});
+
+els.clearHistory.addEventListener("click", () => {
+  state.history = [];
+  saveSettings();
+  renderHistory();
+});
+els.clearMemory.addEventListener("click", () => {
+  standard.memoryClear();
+  saveSettings();
+  renderMemory();
+});
+
+els.setTheme.addEventListener("change", () => {
+  state.theme = els.setTheme.value;
+  applyTheme();
+  saveSettings();
+});
+els.setPrecision.addEventListener("change", () => {
+  math.settings.decimalPlaces = Number(els.setPrecision.value);
+  saveSettings();
+  refreshDisplays();
+});
+els.setGrouping.addEventListener("change", () => {
+  math.settings.digitGrouping = els.setGrouping.checked;
+  saveSettings();
+  refreshDisplays();
+});
+els.setGroupSep.addEventListener("change", () => {
+  math.settings.groupSeparator = els.setGroupSep.value;
+  saveSettings();
+  refreshDisplays();
+});
+els.setDecimalSep.addEventListener("change", () => {
+  math.settings.decimalSeparator = els.setDecimalSep.value;
+  saveSettings();
+  refreshDisplays();
+});
+els.setAngle.addEventListener("change", () => {
+  sci.angle = els.setAngle.value;
+  math.angleMode = sci.angle;
+  saveSettings();
+});
+
+function refreshDisplays() {
+  if (["standard", "scientific", "programmer"].includes(state.mode)) setMode(state.mode);
+  if (state.mode === "converter") updateConverter();
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.target.matches("input, select, textarea")) return;
+  if (event.ctrlKey || event.metaKey) {
+    const key = event.key.toLowerCase();
+    if (key === "h") { event.preventDefault(); setMode("history"); }
+    else if (key === "m") { event.preventDefault(); setMode("memory"); }
+    else if (key === "l") { event.preventDefault(); standard.memoryClear(); refreshDisplays(); }
+    else if (key === "e") { event.preventDefault(); setMode("date"); }
+    return;
+  }
+  if (event.altKey) {
+    const modes = { "1": "standard", "2": "scientific", "4": "programmer", "5": "date" };
+    if (modes[event.key]) {
+      event.preventDefault();
+      setMode(modes[event.key]);
+    }
+    return;
+  }
+  const key = event.key;
+  if (/^[0-9]$/.test(key)) {
+    runAction(state.mode === "programmer" ? `pg:digit:${key}` : `digit:${key}`);
+    event.preventDefault();
+    return;
+  }
+  if ("+-*/".includes(key)) {
+    const op = { "+": "+", "-": "-", "*": "*", "/": "/" }[key];
+    if (state.mode === "standard") standardAction("op", op);
+    else if (state.mode === "scientific") appendScientific(op);
+    else runAction(`pg:binary:${ { "+": 0, "-": 1, "*": 2, "/": 3 }[op] }`);
+    event.preventDefault();
+    return;
+  }
+  if (key === "=" || key === "Enter") {
+    if (state.mode === "standard") runAction("std:equals");
+    else if (state.mode === "scientific") runAction("sci:equals");
+    else if (state.mode === "programmer") runAction("pg:equals");
+    event.preventDefault();
+    return;
+  }
+  if (key === "Backspace") { runAction(state.mode === "programmer" ? "pg:back" : "sci:back"); event.preventDefault(); return; }
+  if (key === "Delete") { runAction(state.mode === "programmer" ? "pg:ce" : "sci:ce"); event.preventDefault(); return; }
+  if (key === "Escape") { closeDrawer(); return; }
+  if (key === "%") {
+    if (state.mode === "standard") runAction("std:percent");
+    else if (state.mode === "programmer") runAction("pg:binary:4");
+    else appendScientific("%");
+    event.preventDefault();
+    return;
+  }
+  if (/^[a-fA-F]$/.test(key) && state.mode === "programmer") {
+    programmerDigit(key.toUpperCase());
+    event.preventDefault();
+    return;
+  }
+  if (key === "F9") { runAction(state.mode === "programmer" ? "pg:negate" : "std:negate"); event.preventDefault(); return; }
+  if (key === "F2") { setWordSize(64); event.preventDefault(); return; }
+  if (key === "F3") { setWordSize(32); event.preventDefault(); return; }
+  if (key === "F4") { setWordSize(16); event.preventDefault(); return; }
+  if (key === "F12") { setWordSize(8); event.preventDefault(); return; }
+  if (key === "F5") { setRadix(16); event.preventDefault(); return; }
+  if (key === "F6") { setRadix(10); event.preventDefault(); return; }
+  if (key === "F7") { setRadix(8); event.preventDefault(); return; }
+  if (key === "F8") { setRadix(2); event.preventDefault(); return; }
+  if (state.mode === "scientific") {
+    const shortcuts = {
+      s: "sin", o: "cos", t: "tan", l: "log", n: "ln", q: "x2", "@": "sqrt",
+      r: "invert", p: "ten", y: "pow", "!": "fact", "|": "abs", "[": "floor",
+      "]": "ceil", x: "exp",
+    };
+    const lower = key.length === 1 ? key.toLowerCase() : key;
+    if (shortcuts[lower]) {
+      runAction(`sci:func:${shortcuts[lower]}`);
+      event.preventDefault();
+    }
+  }
+});
+
+window.matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", applyTheme);
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  els.status.textContent = "Installable — use your browser menu to add to home screen";
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => { /* offline still works without SW */ });
+}
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+
+async function boot() {
+  loadSettings();
+  applyTheme();
+  syncSettingsUI();
+  populateConverter();
+  setMode("standard");
+  try {
+    const version = await engine.init("calculator.wasm");
+    els.status.textContent = `wasm v${version} · C++26 bit engine · fast_io floating point · offline ready`;
+    if (installPrompt) els.status.textContent += " · installable";
+    refreshDisplays();
+  } catch (error) {
+    els.status.textContent = `Engine unavailable: ${error.message}. Converter and Date still work.`;
+  }
+}
+
+boot();

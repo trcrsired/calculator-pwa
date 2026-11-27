@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#101010">
+<meta name="description" content="Calculator PWA: standard, scientific, programmer, date and unit conversion with a C++26 wasm bit engine.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>
+  try {
+    var s = JSON.parse(localStorage.getItem("calculator.settings.v1") || "{}");
+    var theme = s.theme || "system";
+    if (theme === "system") {
+      theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "light" ? "#f3f3f3" : "#101010");
+  } catch (e) { /* private mode */ }
+</script>
+<title>Calculator</title>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <button id="menuBtn" class="icon-btn" aria-label="Open menu" title="Menu">☰</button>
+    <h1 id="title">Standard</h1>
+    <div class="top-actions">
+      <button id="historyBtn" class="icon-btn" aria-label="History" title="History (Ctrl+H)">&#128336;</button>
+      <button id="memoryBtn" class="icon-btn" aria-label="Memory" title="Memory (Ctrl+M)">M</button>
+      <button id="copyBtn" class="icon-btn" aria-label="Copy result" title="Copy result">&#10697;</button>
+      <button id="themeBtn" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">&#9680;</button>
+    </div>
+  </header>
+
+  <div id="shell">
+    <nav id="drawer" aria-label="Calculator modes">
+      <div class="drawer-head">Calculator</div>
+      <button class="nav-item active" data-mode="standard"><span>&#120;</span>Standard</button>
+      <button class="nav-item" data-mode="scientific"><span>&#8747;</span>Scientific</button>
+      <button class="nav-item" data-mode="programmer"><span>&#60;&#62;</span>Programmer</button>
+      <button class="nav-item" data-mode="date"><span>&#128197;</span>Date Calculation</button>
+      <button class="nav-item" data-mode="converter"><span>&#8644;</span>Converter</button>
+      <button class="nav-item" data-mode="rational"><span>&#9651;</span>Rational Trig</button>
+      <button class="nav-item" data-mode="mulshift"><span>&#8811;</span>Mulshift</button>
+      <div class="drawer-divider"></div>
+      <button class="nav-item" data-mode="history"><span>&#128336;</span>History</button>
+      <button class="nav-item" data-mode="memory"><span>M</span>Memory</button>
+      <button class="nav-item" data-mode="settings"><span>&#9881;</span>Settings</button>
+      <div class="drawer-foot">Offline · C++26 wasm</div>
+    </nav>
+    <div id="drawerScrim" hidden></div>
+
+    <main id="main">
+      <!-- Calculator modes -->
+      <section id="calcView" class="view">
+        <div id="display" class="display">
+          <div id="expression" class="expression" aria-live="polite"></div>
+          <div id="result" class="result" aria-live="polite" tabindex="0">0</div>
+          <div id="memBadge" class="mem-badge" hidden>M</div>
+        </div>
+
+        <div id="progExtras" hidden>
+          <div class="word-row" id="wordRow" role="group" aria-label="Word size">
+            <button class="chip" data-bits="8">BYTE</button>
+            <button class="chip" data-bits="16">WORD</button>
+            <button class="chip" data-bits="32">DWORD</button>
+            <button class="chip active" data-bits="64">QWORD</button>
+            <button id="signedBtn" class="chip" title="Signed / unsigned two's complement">UNSIGNED</button>
+          </div>
+          <div id="baseDisplay" class="base-display">
+            <div class="base-row" data-radix="16"><span class="base-label">HEX</span><span class="base-value">0</span></div>
+            <div class="base-row active" data-radix="10"><span class="base-label">DEC</span><span class="base-value">0</span></div>
+            <div class="base-row" data-radix="8"><span class="base-label">OCT</span><span class="base-value">0</span></div>
+            <div class="base-row" data-radix="2"><span class="base-label">BIN</span><span class="base-value">0</span></div>
+          </div>
+          <div id="bitPanel" class="bit-panel" aria-label="Bit flip panel"></div>
+        </div>
+
+        <div id="keypad" class="keypad" role="group" aria-label="Calculator keys"></div>
+      </section>
+
+      <!-- Date calculation -->
+      <section id="dateView" class="view" hidden>
+        <h2 class="view-title">Date Calculation</h2>
+        <div class="segmented" id="dateMode" role="group">
+          <button class="seg active" data-date-mode="difference">Difference between two dates</button>
+          <button class="seg" data-date-mode="add">Add or subtract</button>
+        </div>
+        <div id="dateDiff" class="date-form">
+          <label>From <input id="dateFrom" type="date"></label>
+          <label>To <input id="dateTo" type="date"></label>
+          <div id="dateDiffResult" class="date-result">—</div>
+        </div>
+        <div id="dateAdd" class="date-form" hidden>
+          <label>Date <input id="dateAddBase" type="date"></label>
+          <div class="triple">
+            <label>Years <input id="dateYears" type="number" inputmode="numeric" value="0"></label>
+            <label>Months <input id="dateMonths" type="number" inputmode="numeric" value="0"></label>
+            <label>Days <input id="dateDays" type="number" inputmode="numeric" value="0"></label>
+          </div>
+          <div class="segmented" id="dateSign" role="group">
+            <button class="seg active" data-sign="1">Add</button>
+            <button class="seg" data-sign="-1">Subtract</button>
+          </div>
+          <div id="dateAddResult" class="date-result">—</div>
+        </div>
+      </section>
+
+      <!-- Converter -->
+      <section id="converterView" class="view" hidden>
+        <h2 class="view-title">Converter</h2>
+        <label class="field">Category <select id="convCategory"></select></label>
+        <div class="conv-pair">
+          <label class="field">From <select id="convFrom"></select></label>
+          <button id="convSwap" class="icon-btn swap" aria-label="Swap units" title="Swap">&#8646;</button>
+          <label class="field">To <select id="convTo"></select></label>
+        </div>
+        <label class="field">Value
+          <input id="convValue" type="text" inputmode="decimal" value="1" autocomplete="off"
+            spellcheck="false" aria-label="Value to convert">
+        </label>
+        <div id="convResult" class="date-result">—</div>
+        <div id="convAll" class="conv-all"></div>
+      </section>
+
+      <!-- Rational trigonometry -->
+      <section id="rationalView" class="view" hidden>
+        <h2 class="view-title">Rational Trigonometry</h2>
+        <div class="segmented" id="ratMode" role="group">
+          <button class="seg active" data-rat="vector">Vectors &amp; colors</button>
+          <button class="seg" data-rat="triangle">Triangle</button>
+          <button class="seg" data-rat="height">Height &amp; distance</button>
+        </div>
+
+        <div id="ratVector" class="date-form">
+          <div class="triple">
+            <label>x₁ <input id="rvX1" type="text" inputmode="decimal" value="1"></label>
+            <label>y₁ <input id="rvY1" type="text" inputmode="decimal" value="0"></label>
+          </div>
+          <div class="triple">
+            <label>x₂ <input id="rvX2" type="text" inputmode="decimal" value="3"></label>
+            <label>y₂ <input id="rvY2" type="text" inputmode="decimal" value="4"></label>
+          </div>
+          <div id="rvResult" class="date-result">—</div>
+          <div id="rvColors" class="conv-all"></div>
+        </div>
+
+        <div id="ratTriangle" class="date-form" hidden>
+          <div class="triple">
+            <label>Q₁ <input id="rtQ1" type="text" inputmode="decimal" value="16"></label>
+            <label>Q₂ <input id="rtQ2" type="text" inputmode="decimal" value="49"></label>
+            <label>Q₃ <input id="rtQ3" type="text" inputmode="decimal" value="25"></label>
+          </div>
+          <div id="rtResult" class="date-result">—</div>
+        </div>
+
+        <div id="ratHeight" class="date-form" hidden>
+          <label>Distance to the base (m) <input id="rhDistance" type="text" inputmode="decimal" value="100"></label>
+          <label>Angle of elevation (deg) <input id="rhAngle" type="text" inputmode="decimal" value="30"></label>
+          <div id="rhResult" class="date-result">—</div>
+          <p class="hint">Example: stand 100 m from a mountain, measure 30° to the summit.
+            Spread s = sin²30° = 0.25, so Q(height) = 100² × 0.25/(1−0.25) = 3333.33 m²
+            and the height is about 57.735 m — no tangent table needed.</p>
+          <div class="triple">
+            <label>Baseline d <input id="rhBase" type="text" inputmode="decimal" value="200"></label>
+            <label>Spread at A <input id="rhSA" type="text" inputmode="decimal" value="0.25"></label>
+            <label>Spread at B <input id="rhSB" type="text" inputmode="decimal" value="0.36"></label>
+          </div>
+          <div id="rhTwoResult" class="date-result">—</div>
+        </div>
+      </section>
+
+      <!-- Mulshift constant generator -->
+      <section id="mulshiftView" class="view" hidden>
+        <h2 class="view-title">Mulshift — divide without division</h2>
+        <div class="triple">
+          <label>x bits <input id="msBits" type="number" inputmode="numeric" value="16"></label>
+          <label>Divisor d <input id="msDiv" type="text" inputmode="numeric" value="3"></label>
+          <label>Extra shift (auto if blank) <input id="msShift" type="text" inputmode="numeric" value=""></label>
+        </div>
+        <button id="msCompute" class="mini-btn">Compute multiplier</button>
+        <div id="msResult" class="date-result">—</div>
+        <div id="msTable" class="conv-all"></div>
+        <pre id="msCode" class="code-block"></pre>
+      </section>
+
+      <!-- History / Memory / Settings -->
+      <section id="historyView" class="view" hidden>
+        <div class="panel-head">
+          <h2 class="view-title">History</h2>
+          <button id="clearHistory" class="mini-btn">Clear</button>
+        </div>
+        <div id="historyList" class="record-list"></div>
+      </section>
+
+      <section id="memoryView" class="view" hidden>
+        <div class="panel-head">
+          <h2 class="view-title">Memory</h2>
+          <button id="clearMemory" class="mini-btn">Clear all</button>
+        </div>
+        <div id="memoryList" class="record-list"></div>
+      </section>
+
+      <section id="settingsView" class="view" hidden>
+        <h2 class="view-title">Settings</h2>
+        <label class="field">Theme
+          <select id="setTheme">
+            <option value="system">System</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+        <label class="field">Decimal places
+          <select id="setPrecision">
+            <option value="-1">Auto (shortest)</option>
+            <option>0</option><option>1</option><option>2</option><option>3</option>
+            <option>4</option><option>5</option><option>6</option><option>8</option>
+            <option>10</option><option>12</option><option>15</option>
+          </select>
+        </label>
+        <label class="check"><input id="setGrouping" type="checkbox"> Digit grouping</label>
+        <label class="field">Group separator
+          <select id="setGroupSep"><option value=",">Comma (,)</option><option value=" ">Space</option><option value="'">Apostrophe (')</option></select>
+        </label>
+        <label class="field">Decimal separator
+          <select id="setDecimalSep"><option value=".">Point (.)</option><option value=",">Comma (,)</option></select>
+        </label>
+        <label class="field">Angles
+          <select id="setAngle"><option value="deg">Degrees</option><option value="rad">Radians</option><option value="grad">Gradians</option></select>
+        </label>
+        <p class="hint">All calculations run locally. Currency rates are a bundled offline snapshot.</p>
+      </section>
+    </main>
+  </div>
+
+  <div id="status" class="status" role="status">Loading engine…</div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Calculator">
+  <rect width="512" height="512" rx="96" fill="#101010"/>
+  <rect x="56" y="56" width="400" height="400" rx="44" fill="#1c1c1e" stroke="#3a3a3d" stroke-width="8"/>
+  <rect x="88" y="88" width="336" height="96" rx="18" fill="#29292c"/>
+  <text x="408" y="160" font-family="monospace" font-size="62" fill="#f5f5f7" text-anchor="end">0</text>
+  <g fill="#ff9f0a">
+    <rect x="88" y="216" width="72" height="56" rx="12"/>
+    <rect x="176" y="216" width="72" height="56" rx="12"/>
+    <rect x="264" y="216" width="72" height="56" rx="12"/>
+    <rect x="352" y="216" width="72" height="56" rx="12"/>
+    <rect x="352" y="288" width="72" height="56" rx="12"/>
+    <rect x="352" y="360" width="72" height="56" rx="12"/>
+  </g>
+  <g fill="#a5a5ad">
+    <rect x="88" y="288" width="72" height="56" rx="12"/>
+    <rect x="176" y="288" width="72" height="56" rx="12"/>
+    <rect x="264" y="288" width="72" height="56" rx="12"/>
+    <rect x="88" y="360" width="72" height="56" rx="12"/>
+    <rect x="176" y="360" width="72" height="56" rx="12"/>
+    <rect x="264" y="360" width="72" height="56" rx="12"/>
+  </g>
+</svg>

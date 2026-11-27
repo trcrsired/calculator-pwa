@@ -1,0 +1,14 @@
+{
+  "name": "calculator-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Microsoft Calculator-style PWA with a C++26 wasm bit engine and fast_io floating point I/O.",
+  "scripts": {
+    "build": "sh build/build-all.sh",
+    "build:wasm": "sh build/build-wasm.sh",
+    "build:web": "node build/build-web.mjs",
+    "serve": "node build/serve.mjs",
+    "test": "node tests/run.mjs"
+  }
+}

@@ -38,8 +38,8 @@
 *.out
 *.app
 
-# Build directories
-[Bb]uild/
+# Build scripts are source; only generated module objects are ignored.
+build/module/
 [Bb]uild-*/
 cmake-build-*/
 
